@@ -1,0 +1,314 @@
+// The egg. One sector is the only thing that lasts from one start to the next.
+// Nothing is written unless the disk carries our mark in two places.
+
+// Bytes: 0 mark, 8 winters, 12 letters used, 16 letters, 256 size of a program,
+// 257 its policy, 272 its body.
+const LETTERS = 240
+const MOST = LETTERS - 2         // One line more needs a line end too.
+
+array sector: u16[256]
+
+fn drive_ready(edi 0..255) -> eax 0..1 may port 0x1f0..0x1f7, port 0x3f6 {
+    // Wait until it is not busy and the asked-for bits are on.
+    edx = 0x3f6
+    in in in in                          // 400 nanoseconds, by reading.
+    edx = 0x1f7
+    ecx = 300000
+    while (ecx != 0) {
+        in
+        if (!(eax & 0x80)) {
+            r8d = eax
+            r8d &= edi
+            if (r8d == edi) {
+                if (eax & 0x21) { eax = 0 return }
+                eax = 1
+                return
+            }
+        }
+        ecx -= 1
+    }
+    eax = 0
+    return
+}
+
+fn drive_ask(edi 0..2047, esi 0..255) may port 0x1f0..0x1f7, port 0x3f6 {
+    edx = 0x1f6   eax = 0xe0   out
+    edx = 0x3f6   in in in in
+    edx = 0x1f2   eax = 1      out
+    edx = 0x1f3   eax = edi    out
+    edx = 0x1f4   eax = edi    eax >>= 8   out
+    edx = 0x1f5   eax = 0      out
+    edx = 0x1f7   eax = esi    out
+    return
+}
+
+fn read_sector(edi 0..2047) -> eax 0..1 may port 0x1f0..0x1f7, port 0x3f6 {
+    keep rbx
+    ebx = edi
+    drive_ready(edi = 0)
+    if (eax == 0) { return }
+    drive_ask(edi = ebx, esi = 0x20)
+    drive_ready(edi = 8)
+    if (eax == 0) { return }
+    edx = 0x1f0
+    rdi = sector
+    ecx = 256
+    insw
+    eax = 1
+    return
+}
+
+// The only function that sends a write command, and only to one address.
+fn write_egg() -> eax 0..1 may port 0x1f0..0x1f7, port 0x3f6 {
+    if (u32[egg_safe] == 0) { eax = 0 return }
+    drive_ready(edi = 0)
+    if (eax == 0) { return }
+    drive_ask(edi = EGG_SECTOR, esi = 0x30)
+    drive_ready(edi = 8)
+    if (eax == 0) { return }
+    edx = 0x1f0
+    rsi = egg
+    ecx = 256
+    outsw
+    drive_ready(edi = 0)
+    if (eax == 0) { return }
+    edx = 0x1f7
+    eax = 0xe7                           // Out of the drive's memory, onto the disk.
+    out
+    drive_ready(edi = 0)
+    return
+}
+
+fn find_egg() {
+    read_sector(edi = 0)
+    if (eax == 0) { return }
+    rax = u64[sector + 0x1f0]
+    rcx = "HUDDLE  "
+    if (rax != rcx) { return }
+    read_sector(edi = EGG_SECTOR)
+    if (eax == 0) { return }
+    rax = u64[sector]
+    rcx = "ONE EGG "
+    if (rax != rcx) { return }
+    rdi = egg
+    rsi = sector
+    ecx = 512
+    copy8
+    u32[egg_safe] = 1
+    eax = u32[egg + 12]
+    if (eax > LETTERS) { eax = 0 }
+    u32[egg_size] = eax
+    eax = u32[egg + 8]
+    eax += 1
+    u32[egg + 8] = eax
+    u32[winters] = eax
+    write_egg
+    return
+}
+
+fn egg_text() {
+    keep rbx
+    ebx = 0
+    forever {
+        eax = u32[egg_size]
+        if (ebx >= eax) { break }
+        edi = u8[egg + 16 + rbx]
+        if (edi == 10) { say "\n    " } else { putc }
+        ebx += 1
+    }
+    return
+}
+
+fn show_egg() {
+    if (u32[egg_safe] == 0) {
+        say "{dim}  There is no egg on this disk, so nothing here will last.{ink}\n"
+        return
+    }
+    if (u32[args] > 1) {
+        find(rdi = FRESH, esi = 1, edx = 1)
+        if (eax == 0) {
+            u32[egg_size] = 0
+            u32[egg + 12] = 0
+            u8[egg + 256] = 0
+            write_egg
+            say "{dim}  The egg is empty again.{ink}\n"
+            return
+        }
+    }
+    say "{dim}  Winter {gold}"
+    decimal(edi = u32[winters])
+    say "{dim}. The egg holds {ice}"
+    decimal(edi = u32[egg_size])
+    say "{dim} of 240 letters.{ink}\n"
+    if (u32[egg_size] != 0) {
+        say "    "
+        egg_text
+        say "\n"
+    }
+    if (u8[egg + 256] != 0) {
+        say "{dim}  Also a program for {ice}"
+        egg_policy
+        say "{dim}, "
+        decimal(edi = u8[egg + 256])
+        say " bytes. It hatches at every start.{ink}\n"
+    }
+    return
+}
+
+fn egg_policy() {                        // Print the name of its policy.
+    keep rbx
+    ebx = 0
+    while (ebx < 12) {
+        edi = u8[egg + 257 + rbx]
+        if (edi < 33 || edi > 126) { break }
+        putc
+        ebx += 1
+    }
+    return
+}
+
+// Put a program in the egg.
+fn brood(edi 0..63) {
+    keep rbx r12
+    ebx = edi
+    if (u32[egg_safe] == 0) {
+        say "{dim}  There is no egg on this disk, so nothing here will last.{ink}\n"
+        return
+    }
+    eax = u8[slot_size + rbx]
+    r12d = u8[slot_policy + rbx]
+    if (eax < 48 || r12d >= POLICIES) { return }
+    eax -= 42
+    if (eax > 192) { return }
+    u8[egg + 256] = eax
+    ebx <<= 8
+    ecx = 0
+    while (ecx < eax) {
+        edx = u8[NEST + 23 + rbx + rcx]
+        u8[egg + 272 + rcx] = edx
+        ecx += 1
+    }
+    r12d *= 12
+    ecx = 0
+    while (ecx < 12) {
+        edx = u8[POLICY_NAME + r12 + rcx]
+        u8[egg + 257 + rcx] = edx
+        ecx += 1
+    }
+    write_egg
+    if (eax == 0) { say "{rose}  The disk did not take it.{ink}\n" return }
+    say "{dim}  It is warm. It will hatch at the next start, after the same checks.{ink}\n"
+    return
+}
+
+// The program in the egg came from a disk, so it is worth what the checks say.
+fn hatch_egg() {
+    keep rbx
+    ebx = u8[egg + 256]
+    if (ebx == 0 || ebx > 192) { return }
+    ecx = 0
+    while (ecx < ebx) {
+        eax = u8[egg + 272 + rcx]
+        u8[nest_body + rcx] = eax
+        ecx += 1
+    }
+    u32[body_size] = ebx
+    // Which policy does it claim?
+    r8d = 0
+    while (r8d < POLICIES) {
+        r9d = r8d
+        r9d *= 12
+        ecx = 0
+        while (ecx < 12) {
+            eax = u8[POLICY_NAME + r9 + rcx]
+            edx = u8[egg + 257 + rcx]
+            if (eax != edx) { break }
+            ecx += 1
+        }
+        if (ecx == 12) {
+            u32[claim] = r8d
+            say "\n  A program was in the egg."
+            wrap
+            hatch
+            return
+        }
+        r8d += 1
+    }
+    return
+}
+
+// Add the rest of the line to the egg.
+fn keep_word() {
+    keep rbx r12
+    if (u32[args] < 2) {
+        say "{dim}  Keep what? {gold}keep the door is open{dim} puts a line in the egg.{ink}\n"
+        return
+    }
+    if (u32[egg_safe] == 0) {
+        say "{dim}  There is no egg on this disk, so nothing here will last.{ink}\n"
+        return
+    }
+    ebx = u8[arg_at + 1]
+    r12d = u32[egg_size]
+    eax = u32[line_size]
+    eax -= ebx
+    eax += r12d
+    if (eax > MOST) { say "{rose}  The egg is full.{dim} Use {gold}egg fresh{dim} to start again.{ink}\n" return }
+    if (r12d != 0) {
+        u8[egg + 16 + r12] = 10
+        r12d += 1
+    }
+    forever {
+        eax = u32[line_size]
+        if (ebx >= eax || r12d >= LETTERS) { break }
+        eax = u8[line + rbx]
+        u8[egg + 16 + r12] = eax
+        ebx += 1
+        r12d += 1
+    }
+    if (r12d > LETTERS) { r12d = LETTERS }
+    u32[egg_size] = r12d
+    u32[egg + 12] = r12d
+    write_egg
+    if (eax == 0) { say "{rose}  The disk did not take it.{ink}\n" return }
+    say "{dim}  Kept. It will be here next winter.{ink}\n"
+    return
+}
+
+// ---- A voice --------------------------------------------------------------
+
+fn speaker(edi 0..65535) may port 0x42..0x43, port 0x61 {
+    // Zero is silence.
+    if (edi == 0) {
+        edx = 0x61   in   eax &= 0xfc   out
+        return
+    }
+    edx = 0x43   eax = 0xb6   out
+    edx = 0x42   eax = edi    out
+    eax = edi    eax >>= 8    out
+    edx = 0x61   in   eax |= 3   out
+    return
+}
+
+// Two voices on one small speaker, by turns, a hundred times a second.
+fn sing() {
+    keep rbx rbp r12
+    say "{dim}  A call, in two voices.{ink}\n"
+    ebx = 0
+    while (ebx < NOTES) {
+        ebp = u8[NOTE_TIME + rbx]
+        while (ebp != 0) {
+            eax = ebp
+            eax &= 1
+            r8d = ebx
+            r8d *= 2
+            r8d += eax
+            speaker(edi = u16[NOTE + r8*2])
+            idle
+            ebp -= 1
+        }
+        ebx += 1
+    }
+    speaker(edi = 0)
+    return
+}

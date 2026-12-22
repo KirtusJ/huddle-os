@@ -1,0 +1,334 @@
+// The console, and text anywhere on the screen.
+
+const SCREEN = 0x40000000
+const COLS = 80
+const ROWS = 44
+const LEFT = 16
+const TOP = 48
+const BLANK = 0x01200120
+
+array grid: u16[3520]            // A character, its colour, and the colour behind it.
+array stale: u8[64]              // Lines that the screen does not show yet.
+cell row: u32 <= 43
+cell col: u32 <= 79
+cell tone: u32 <= 255
+cell spot: u32 <= 3520           // Where the cursor is. 3520 is nowhere.
+cell cursor: u32 <= 1
+cell heavy: u32 <= 1
+cell aim: u32 <= 1               // Print to the console, or at (px, py).
+cell px: u32 <= 1016
+cell py: u32 <= 752
+array digits: u8[16]
+
+fn glyph(edi 0..1016, esi 0..752, edx 0..255, ecx 0..15, r8d 0..15) {
+    keep rbx r12
+    r10d = u32[INK + rcx*4]
+    r11d = u32[INK + r8*4]
+    edx <<= 4
+    ebx = 0
+    while (ebx < 16) {
+        r9d = u8[FACE + rdx + rbx]
+        if (u32[heavy] != 0) {
+            eax = r9d
+            eax >>= 1
+            r9d |= eax
+        }
+        eax = esi
+        eax += ebx
+        ecx = u32[pitch]
+        rax *= rcx
+        r12 = &[SCREEN + rax + rdi*4]
+        ecx = 0
+        while (ecx < 8) {
+            eax = r10d
+            if (!(r9d & 0x80)) { eax = r11d }
+            u32[r12 + rcx*4] = eax
+            r9d <<= 1
+            ecx += 1
+        }
+        ebx += 1
+    }
+    return
+}
+
+// A rectangle in one colour, given as 0xRRGGBB.
+fn block(edi 0..1023, esi 0..767, edx 0..1024, ecx 0..768, r8d 0..0xffffffff) {
+    keep rbx r12
+    r12 = rdi
+    r9d = ecx
+    ebx = 0
+    while (ebx < r9d) {
+        eax = esi
+        eax += ebx
+        if (eax > 767) { break }
+        ecx = u32[pitch]
+        rax *= rcx
+        rdi = &[SCREEN + rax + r12*4]
+        ecx = edx
+        eax = r8d
+        fill32
+        ebx += 1
+    }
+    return
+}
+
+fn newline() {
+    u32[col] = 0
+    eax = u32[row]
+    if (eax < 43) {
+        eax += 1
+        u32[row] = eax
+        return
+    }
+    rdi = grid
+    rsi = grid + 160
+    ecx = 1720
+    copy32
+    rdi = grid + 6880
+    ecx = 40
+    eax = BLANK
+    fill32
+    rdi = stale
+    ecx = ROWS
+    eax = 1
+    fill8
+    return
+}
+
+// Bytes 1 to 10, except the newline, choose a colour. The rest are characters.
+fn putc(edi 0..255) {
+    keep rbx
+    rbx = rdi
+    if (ebx < 16) {
+        if (ebx == 10) {
+            if (u32[aim] != 0) { return }
+            wire(edi = 10)
+            newline
+            return
+        }
+        eax = u32[tone]
+        eax &= 0xf0
+        eax |= ebx
+        u32[tone] = eax
+        return
+    }
+    if (u32[aim] != 0) {
+        ecx = u32[tone]
+        r8d = ecx
+        r8d >>= 4
+        ecx &= 15
+        glyph(edi = u32[px], esi = u32[py], edx = ebx)
+        eax = u32[px]
+        if (eax <= 1008) { eax += 8 }
+        u32[px] = eax
+        return
+    }
+    wire(edi = ebx)
+    ecx = u32[row]
+    u8[stale + rcx] = 1
+    ecx *= COLS
+    edx = u32[col]
+    ecx += edx
+    eax = u32[tone]
+    eax <<= 8
+    eax |= ebx
+    u16[grid + rcx*2] = eax
+    edx += 1
+    if (edx < COLS) {
+        u32[col] = edx
+        return
+    }
+    newline
+    return
+}
+
+// A string from the image.
+fn print(rdi IMAGE..LAST, esi 0..4096) {
+    keep rbx r12 r13
+    rbx = rdi
+    r12d = esi
+    r13d = 0
+    while (r13d < r12d) {
+        edi = u8[rbx + r13]
+        putc
+        r13d += 1
+    }
+    return
+}
+
+// A name from the image, up to a zero byte.
+fn name(rdi IMAGE..LAST, esi 0..16) {
+    keep rbx r12 r13
+    rbx = rdi
+    r12d = esi
+    r13d = 0
+    while (r13d < r12d) {
+        edi = u8[rbx + r13]
+        if (edi == 0) { break }
+        putc
+        r13d += 1
+    }
+    return
+}
+
+fn decimal(edi 0..0xffffffff) {
+    keep rbx
+    eax = edi
+    ebx = 0
+    forever {
+        edx = 0
+        ecx = 10
+        div ecx
+        edx += '0'
+        if (ebx > 10) { break }
+        u8[digits + rbx] = edx
+        ebx += 1
+        if (eax == 0) { break }
+    }
+    while (ebx != 0) {
+        ebx -= 1
+        edi = u8[digits + rbx]
+        putc
+    }
+    return
+}
+
+fn two(edi 0..255) {                    // At least two digits.
+    keep rbx
+    rbx = rdi
+    if (ebx < 10) { putc(edi = '0') }
+    decimal(edi = ebx)
+    return
+}
+
+fn hex2(edi 0..255) {
+    keep rbx
+    rbx = rdi
+    eax = ebx
+    eax >>= 4
+    putc(edi = u8[HEX + rax])
+    ebx &= 15
+    putc(edi = u8[HEX + rbx])
+    return
+}
+
+fn hex8(edi 0..0xffffffff) {
+    keep rbx r12
+    ebx = edi
+    r12d = 4
+    while (r12d != 0) {
+        edi = ebx
+        edi >>= 24
+        hex2
+        ebx <<= 8
+        r12d -= 1
+    }
+    return
+}
+
+fn tab(edi 0..79) {                     // Spaces up to a column.
+    keep rbx
+    rbx = rdi
+    forever {
+        eax = u32[col]
+        if (eax >= ebx) { break }
+        putc(edi = ' ')
+    }
+    return
+}
+
+fn clear() {
+    rdi = grid
+    ecx = 1760
+    eax = BLANK
+    fill32
+    rdi = stale
+    ecx = ROWS
+    eax = 1
+    fill8
+    u32[row] = 0
+    u32[col] = 0
+    return
+}
+
+fn all_stale() {
+    rdi = stale
+    ecx = ROWS
+    eax = 1
+    fill8
+    return
+}
+
+// Show every line that changed.
+fn flush() {
+    keep rbx rbp r12
+    u32[heavy] = 0
+    // The cursor moves without a print, so its lines are stale by position.
+    eax = u32[row]
+    eax *= COLS
+    ecx = u32[col]
+    eax += ecx
+    if (u32[cursor] == 0) { eax = 3520 }
+    ecx = u32[spot]
+    if (eax != ecx) {
+        u32[spot] = eax
+        r12d = COLS
+        edx = 0
+        div r12d
+        u8[stale + rax] = 1
+        eax = ecx
+        edx = 0
+        div r12d
+        u8[stale + rax] = 1
+    }
+    ebx = 0
+    while (ebx < ROWS) {
+        if (u8[stale + rbx] != 0) {
+            u8[stale + rbx] = 0
+            ebp = 0
+            while (ebp < COLS) {
+                eax = ebx
+                eax *= COLS
+                eax += ebp
+                edx = u16[grid + rax*2]
+                ecx = edx
+                ecx >>= 8
+                ecx &= 15
+                r8d = edx
+                r8d >>= 12
+                edx &= 255
+                r9d = u32[spot]
+                if (eax == r9d) {
+                    ecx = 0
+                    r8d = 3
+                }
+                edi = ebp
+                edi <<= 3
+                edi += LEFT
+                esi = ebx
+                esi <<= 4
+                esi += TOP
+                glyph
+                ebp += 1
+            }
+        }
+        ebx += 1
+    }
+    return
+}
+
+// Point the next prints at a place outside the console, in one colour.
+fn aim_at(edi 0..1016, esi 0..752, edx 0..255) {
+    u32[aim] = 1
+    u32[px] = edi
+    u32[py] = esi
+    u32[tone] = edx
+    return
+}
+
+fn aim_home() {
+    u32[aim] = 0
+    u32[heavy] = 0
+    u32[tone] = 1
+    return
+}

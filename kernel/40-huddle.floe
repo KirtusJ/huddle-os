@@ -1,0 +1,155 @@
+// The huddle. Every running job is one bird. Each turn, one bird steps to the
+// edge, reads a little of its file, and goes back in. What it carries between
+// turns is a place in a file, a count, and one byte of state.
+
+array job_state: u8[8] <= 2      // 1 running, 2 finished
+array job_slot: u8[8] <= 63
+array job_file: u8[8] <= 63
+array job_seed: u8[8]            // The byte.
+array job_at: u32[8] <= LAST - IMAGE
+array job_count: u32[8]
+array job_turns: u32[8]
+array job_laps: u32[8]           // How many more times to read the file.
+array job_moults: u32[8]
+cell turn: u32 <= 7              // Whose turn it was last.
+cell quantum: u32 <= 4096        // Bytes in one turn.
+cell pace: u32 <= 4096           // Turns in one hundredth of a second.
+cell busy: u32 <= 8              // How many are running.
+cell panel_due: u32 <= 1
+
+fn step(edi 0..7) {
+    keep rbx r12 r13
+    rbx = rdi
+    eax = u8[job_file + rbx]
+    r13d = u32[FILE_SIZE + rax*4]
+    eax = u32[FILE_AT + rax*4]
+    ecx = u32[job_at + rbx*4]
+    r12d = r13d
+    r12d -= ecx
+    edx = u32[quantum]
+    if (r12d > edx) { r12d = edx }
+    eax += ecx
+    if (eax > LAST - IMAGE) { u8[job_state + rbx] = 2 return }
+    rdi = &[IMAGE + rax]
+    esi = r12d
+    edx = u8[job_seed + rbx]
+    r9d = u8[job_slot + rbx]
+    fold_image
+    ecx = eax
+    rax >>= 32
+    u8[job_seed + rbx] = eax
+    eax = u32[job_count + rbx*4]
+    eax += ecx
+    u32[job_count + rbx*4] = eax
+    eax = u32[job_turns + rbx*4]
+    eax += 1
+    u32[job_turns + rbx*4] = eax
+    eax = u32[job_at + rbx*4]
+    eax += r12d
+    if (eax >= r13d) {                   // The end of the file.
+        eax = u32[job_laps + rbx*4]
+        if (eax == 0) {
+            u8[job_state + rbx] = 2
+            eax = u32[busy]
+            if (eax != 0) { eax -= 1 u32[busy] = eax }
+            eax = r13d
+        } else {
+            eax -= 1
+            u32[job_laps + rbx*4] = eax
+            eax = 0
+        }
+    }
+    if (eax > LAST - IMAGE) { eax = 0 }
+    u32[job_at + rbx*4] = eax
+    return
+}
+
+// The next running job after the last one.
+fn take_turn() {
+    keep rbx r12
+    if (u32[busy] == 0) { return }
+    ebx = u32[turn]
+    r12d = 0
+    while (r12d < 8) {
+        ebx += 1
+        ebx &= 7
+        if (u8[job_state + rbx] == 1) {
+            u32[turn] = ebx
+            step(edi = ebx)
+            u32[panel_due] = 1
+            return
+        }
+        r12d += 1
+    }
+    return
+}
+
+// A place for a new job: an empty one, or else one that has finished.
+fn free_place() -> eax 0..255 {
+    ecx = 0
+    while (ecx < 8) {
+        if (u8[job_state + rcx] == 0) { eax = ecx return }
+        ecx += 1
+    }
+    ecx = 0
+    while (ecx < 8) {
+        if (u8[job_state + rcx] == 2) { eax = ecx return }
+        ecx += 1
+    }
+    eax = 255
+    return
+}
+
+fn join(edi 0..63, esi 0..63, edx 0..0xffffffff) -> eax 0..255 {
+    keep rbx r12 r13
+    ebx = edi
+    r12d = esi
+    r13d = edx
+    free_place
+    if (eax > 7) { eax = 255 return }
+    if (ebx >= FILES) { eax = 255 return }
+    u8[job_file + rax] = ebx
+    u8[job_slot + rax] = r12d
+    ecx = r12d
+    ecx <<= 4
+    ecx = u8[encode + rcx]               // The byte for the first state.
+    u8[job_seed + rax] = ecx
+    u32[job_at + rax*4] = 0
+    u32[job_count + rax*4] = 0
+    u32[job_turns + rax*4] = 0
+    u32[job_moults + rax*4] = 0
+    u32[job_laps + rax*4] = r13d
+    u8[job_state + rax] = 1
+    ecx = u32[busy]
+    if (ecx < 8) { ecx += 1 }
+    u32[busy] = ecx
+    u32[panel_due] = 1
+    return
+}
+
+// Give a running job new code. The old program's byte becomes a state, and the
+// state becomes the new program's byte. Nothing else about the job changes.
+fn moult(edi 0..7, esi 0..63) -> eax 0..1 {
+    keep rbx r12
+    rbx = rdi
+    r12d = esi
+    eax = u8[job_slot + rbx]
+    ecx = u8[slot_policy + rax]
+    edx = u8[slot_policy + r12]
+    if (ecx != edx) { eax = 0 return }
+    if (u8[slot_ready + r12] == 0) { eax = 0 return }
+    eax <<= 8
+    ecx = u8[job_seed + rbx]
+    eax = u8[decode + rax + rcx]
+    ecx = r12d
+    ecx <<= 4
+    eax = u8[encode + rcx + rax]
+    u8[job_seed + rbx] = eax
+    u8[job_slot + rbx] = r12d
+    eax = u32[job_moults + rbx*4]
+    eax += 1
+    u32[job_moults + rbx*4] = eax
+    u32[panel_due] = 1
+    eax = 1
+    return
+}

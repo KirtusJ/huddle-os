@@ -1,0 +1,215 @@
+// Looking at files, with and without a program.
+
+cell shown: u32                  // Lines since the last rest.
+
+fn show_byte(edi 0..255) -> eax 0..1 {
+    keep rbx
+    rbx = rdi
+    if (ebx == 10) {
+        newline
+        wire(edi = 10)
+        eax = u32[shown]
+        eax += 1
+        u32[shown] = eax
+        if (eax >= 40) {
+            u32[shown] = 0
+            keep_tone
+            return
+        }
+        eax = 0
+        return
+    }
+    if (ebx == 9) { ebx = ' ' }
+    if (ebx == 13) { ebx = 18 }          // A carriage return is an arrow.
+    if (ebx < 32 && ebx != 18) { ebx = 22 }
+    putc(edi = ebx)
+    // A long line also fills the console.
+    eax = 0
+    if (u32[col] == 0) {
+        ecx = u32[shown]
+        ecx += 1
+        u32[shown] = ecx
+        if (ecx >= 40) { u32[shown] = 0 keep_tone }
+    }
+    return
+}
+
+fn keep_tone() -> eax 0..1 {
+    keep rbx
+    ebx = u32[tone]
+    rest_here
+    u32[tone] = ebx
+    return
+}
+
+fn cat(edi 0..63) {
+    keep rbx r12 r13
+    if (edi >= FILES) { return }
+    r13d = u32[FILE_SIZE + rdi*4]
+    eax = u32[FILE_AT + rdi*4]
+    ebx = eax
+    r13d += ebx
+    u32[shown] = 0
+    while (ebx < r13d) {
+        if (ebx > LAST - IMAGE) { break }
+        edi = u8[IMAGE + rbx]
+        show_byte
+        if (eax != 0) { break }
+        ebx += 1
+    }
+    u32[tone] = 1
+    if (u32[col] != 0) { putc(edi = 10) }
+    return
+}
+
+// Print a file through a program. The colour of each byte is the state after
+// it. A byte that raised an event is shown on gold.
+fn paint(edi 0..63, esi 0..63) {
+    keep rbx rbp r12 r13 r14
+    if (edi >= FILES) { return }
+    r14d = esi
+    r13d = u32[FILE_SIZE + rdi*4]
+    ebx = u32[FILE_AT + rdi*4]
+    r13d += ebx
+    eax = r14d
+    eax <<= 4
+    r12d = u8[encode + rax]
+    ebp = 0
+    u32[shown] = 0
+    while (ebx < r13d) {
+        if (ebx > LAST - IMAGE) { break }
+        rdi = &[IMAGE + rbx]
+        fold_image(esi = 1, edx = r12d, r9d = r14d)
+        ecx = eax
+        rax >>= 32
+        eax &= 255
+        r12d = eax
+        ebp += ecx
+        edx = r14d
+        edx <<= 8
+        eax = u8[decode + rdx + rax]
+        eax = u8[TINT + rax]
+        if (ecx != 0) { eax = 0x30 }
+        u32[tone] = eax
+        edi = u8[IMAGE + rbx]
+        // An event on a line end needs something to see.
+        if (ecx != 0 && edi == 10) { putc(edi = 18) edi = 10 }
+        show_byte
+        if (eax != 0) { break }
+        ebx += 1
+    }
+    u32[tone] = 1
+    if (u32[col] != 0) { putc(edi = 10) }
+    say "{dim}  events {gold}"
+    decimal(edi = ebp)
+    say "{dim}, last state {ice}"
+    eax = r14d
+    eax <<= 8
+    decimal(edi = u8[decode + rax + r12])
+    say "{dim}, carried as byte {ice}"
+    hex2(edi = r12d)
+    say "{ink}\n"
+    return
+}
+
+// Read a whole file at once, and say how fast that was.
+fn tally(edi 0..63, esi 0..63) {
+    keep rbx rbp r12 r13 r14 r15
+    if (edi >= FILES) { return }
+    r14d = esi
+    r15 = rdi
+    r13d = u32[FILE_SIZE + rdi*4]
+    ebx = u32[FILE_AT + rdi*4]
+    eax = r14d
+    eax <<= 4
+    r12d = u8[encode + rax]
+    ebp = 0
+    while (r13d != 0) {
+        if (ebx > LAST - IMAGE) { break }
+        rdi = &[IMAGE + rbx]
+        esi = r13d
+        if (esi > 4096) { esi = 4096 }
+        push rsi
+        fold_image(edx = r12d, r9d = r14d)
+        pop rsi
+        ecx = eax
+        rax >>= 32
+        eax &= 255
+        r12d = eax
+        ebp += ecx
+        ebx += esi
+        r13d -= esi
+    }
+    say "  {gold}"
+    decimal(edi = ebp)
+    say " {dim}events of {ice}"
+    slot_letters(edi = r14d)
+    say "{dim} in "
+    decimal(edi = u32[FILE_SIZE + r15*4])
+    say " bytes. State {ice}"
+    eax = r14d
+    eax <<= 8
+    decimal(edi = u8[decode + rax + r12])
+    say "{dim} at the end.{ink}\n"
+    return
+}
+
+// ---- Snow: a row of cells, and a program that decides the next row ------
+
+array cells_now: u8[336]
+array cells_next: u8[336]
+
+// Every dot on this picture is one event of a four-state Emperor program.
+fn snow(edi 0..63) {
+    keep rbx rbp r12 r13
+    r13d = edi
+    rdi = cells_now
+    ecx = 336
+    eax = 0
+    fill8
+    u8[cells_now + 160] = 1
+    flush                                // So that no line of text comes later.
+    block(edi = LEFT, esi = TOP, edx = 640, ecx = 704, r8d = 0x0a111d)
+    ebp = 0
+    while (ebp < 352) {
+        // Draw this row, two pixels to a cell. It fades from white to blue.
+        ebx = 0
+        while (ebx < 320) {
+            if (u8[cells_now + rbx] != 0) {
+                edi = ebx
+                edi <<= 1
+                edi += LEFT
+                esi = ebp
+                esi <<= 1
+                esi += TOP
+                eax = ebp
+                r8d = u32[FROST + rax*4]
+                block(edx = 2, ecx = 2)
+            }
+            ebx += 1
+        }
+        // The program reads the row. Event n + 1 is the new cell n.
+        eax = r13d
+        eax <<= 4
+        r12d = u8[encode + rax]
+        ebx = 0
+        while (ebx < 321) {
+            rdi = &[cells_now + rbx]
+            fold_memory(esi = 1, edx = r12d, r9d = r13d)
+            ecx = eax
+            rax >>= 32
+            eax &= 255
+            r12d = eax
+            if (ebx != 0) { u8[cells_next + rbx - 1] = ecx }
+            ebx += 1
+        }
+        rdi = cells_now
+        rsi = cells_next
+        ecx = 320
+        copy8
+        ebp += 1
+    }
+    wait_key
+    all_stale
+    return
+}

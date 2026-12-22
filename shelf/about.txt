@@ -1,0 +1,25 @@
+Why huddle
+
+Emperor penguins get through the winter by standing close together. Nobody
+stays at the cold edge for long. Each bird takes a turn, and moves back in.
+
+This system runs its programs that way. A program here is a loop over bytes.
+It cannot leave its input, cannot write, and always ends, and the kernel can
+see that from the machine code alone. So it needs no private address space,
+and no timer has to take the processor away from it.
+
+What a program carries between turns is a place in a file, a count, and one
+byte. That is all a process is here. Changing from one to another costs one
+byte, and a job can get new code in the middle of a file if both programs
+follow the same policy.
+
+Try this:
+
+  send catalog.json json.old 60    a job that reads a file sixty times
+  moult 1 json                     new code for it, while it works
+  rules json                       what the new code says, rule by rule
+  paint birds.csv csv              what one program sees in a file
+  cat laying.txt                   how to write one, in machine code
+
+The programs come from Emperor and from its generator. I wrote the keyboard
+reader by hand. You have been using it since you typed the first letter.

@@ -1,0 +1,112 @@
+// The machine: interrupt controller, timer, serial line, keyboard port.
+
+cell pitch: u32 <= 8192          // Bytes per screen line. The boot code writes this one.
+cell ticks: u32                  // Hundredths of a second since the start.
+cell raw_head: u32 <= 255
+cell raw_tail: u32 <= 255
+array raw: u8[256]               // Bytes from the keyboard, not yet read.
+
+fn send_port(edx 0..0xffff, eax 0..255) may port 0x20..0x21, port 0xa0..0xa1, port 0x40..0x43 {
+    if (edx >= 0xa0) { if (edx > 0xa1) { return } out return }
+    if (edx >= 0x40) { if (edx > 0x43) { return } out return }
+    if (edx >= 0x20) { if (edx > 0x21) { return } out return }
+    return
+}
+
+fn hardware() {
+    // Move the sixteen hardware interrupts to vectors 32 to 47.
+    send_port(edx = 0x20, eax = 0x11)
+    send_port(edx = 0xa0, eax = 0x11)
+    send_port(edx = 0x21, eax = 32)
+    send_port(edx = 0xa1, eax = 40)
+    send_port(edx = 0x21, eax = 4)
+    send_port(edx = 0xa1, eax = 2)
+    send_port(edx = 0x21, eax = 1)
+    send_port(edx = 0xa1, eax = 1)
+    // Listen to the timer and the keyboard only.
+    send_port(edx = 0x21, eax = 0xfc)
+    send_port(edx = 0xa1, eax = 0xff)
+    // 1193182 / 11932 is 100 times a second.
+    send_port(edx = 0x43, eax = 0x36)
+    send_port(edx = 0x40, eax = 11932 & 255)
+    send_port(edx = 0x40, eax = 11932 >> 8)
+    return
+}
+
+fn on_tick() interrupt may port 0x20 {
+    keep rax rdx
+    eax = u32[ticks]
+    eax += 1
+    u32[ticks] = eax
+    edx = 0x20
+    eax = 0x20
+    out
+    return
+}
+
+fn on_key() interrupt may port 0x20, port 0x60 {
+    keep rax rcx rdx
+    edx = 0x60
+    in
+    ecx = u32[raw_head]
+    u8[raw + rcx] = eax
+    ecx += 1
+    ecx &= 255
+    u32[raw_head] = ecx
+    edx = 0x20
+    eax = 0x20
+    out
+    return
+}
+
+// Vectors that nothing should raise.
+fn on_other() interrupt {
+    return
+}
+
+// One byte to the serial line, so that a test can read what a person sees.
+fn wire(edi 0..255) may port 0x3f8..0x3ff {
+    ecx = 10000
+    edx = 0x3fd
+    while (ecx != 0) {
+        in
+        if (eax & 0x20) { break }
+        ecx -= 1
+    }
+    edx = 0x3f8
+    eax = edi
+    out
+    return
+}
+
+fn wire_up() may port 0x3f8..0x3ff {
+    edx = 0x3f9   eax = 0      out     // No interrupts.
+    edx = 0x3fb   eax = 0x80   out     // 115200 baud.
+    edx = 0x3f8   eax = 1      out
+    edx = 0x3f9   eax = 0      out
+    edx = 0x3fb   eax = 3      out     // Eight bits, no parity.
+    return
+}
+
+// The battery clock. Returns a register in ordinary binary.
+fn wall(edi 0..15) -> eax 0..255 may port 0x70..0x71 {
+    ecx = 100000
+    while (ecx != 0) {                  // Not while it is changing.
+        edx = 0x70   eax = 10   out
+        edx = 0x71   in
+        if (!(eax & 0x80)) { break }
+        ecx -= 1
+    }
+    edx = 0x70   eax = 11   out
+    edx = 0x71   in
+    ecx = eax
+    edx = 0x70   eax = edi   out
+    edx = 0x71   in
+    if (ecx & 4) { return }
+    ecx = eax                           // Two decimal digits, four bits each.
+    ecx >>= 4
+    ecx *= 10
+    eax &= 15
+    eax += ecx
+    return
+}

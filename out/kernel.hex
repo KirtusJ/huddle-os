@@ -1,0 +1,3093 @@
+# Huddle's kernel text. The bytes on the left are the program.
+
+# 0x10000 send_port
+81 fa a0 00 00 00 0f 82 0f 00 00 00 81 fa a1 00 00 00 0f 86 01 00 00 00 c3 ee c3 | if (edx >= 0xa0) { if (edx > 0xa1) { return } out return }
+83 fa 40 0f 82 0c 00 00 00 83 fa 43 0f 86 01 00 00 00 c3 ee c3 | if (edx >= 0x40) { if (edx > 0x43) { return } out return }
+83 fa 20 0f 82 0c 00 00 00 83 fa 21 0f 86 01 00 00 00 c3 ee c3 | if (edx >= 0x20) { if (edx > 0x21) { return } out return }
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x10050 hardware
+ba 20 00 00 00 b8 11 00 00 00 e8 a1 ff ff ff    | send_port(edx = 0x20, eax = 0x11)
+ba a0 00 00 00 b8 11 00 00 00 e8 92 ff ff ff    | send_port(edx = 0xa0, eax = 0x11)
+ba 21 00 00 00 b8 20 00 00 00 e8 83 ff ff ff    | send_port(edx = 0x21, eax = 32)
+ba a1 00 00 00 b8 28 00 00 00 e8 74 ff ff ff    | send_port(edx = 0xa1, eax = 40)
+ba 21 00 00 00 b8 04 00 00 00 e8 65 ff ff ff    | send_port(edx = 0x21, eax = 4)
+ba a1 00 00 00 b8 02 00 00 00 e8 56 ff ff ff    | send_port(edx = 0xa1, eax = 2)
+ba 21 00 00 00 b8 01 00 00 00 e8 47 ff ff ff    | send_port(edx = 0x21, eax = 1)
+ba a1 00 00 00 b8 01 00 00 00 e8 38 ff ff ff    | send_port(edx = 0xa1, eax = 1)
+ba 21 00 00 00 b8 fc 00 00 00 e8 29 ff ff ff    | send_port(edx = 0x21, eax = 0xfc)
+ba a1 00 00 00 b8 ff 00 00 00 e8 1a ff ff ff    | send_port(edx = 0xa1, eax = 0xff)
+ba 43 00 00 00 b8 36 00 00 00 e8 0b ff ff ff    | send_port(edx = 0x43, eax = 0x36)
+ba 40 00 00 00 b8 9c 00 00 00 e8 fc fe ff ff    | send_port(edx = 0x40, eax = 11932 & 255)
+ba 40 00 00 00 b8 2e 00 00 00 e8 ed fe ff ff    | send_port(edx = 0x40, eax = 11932 >> 8)
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10120 on_tick
+50 52                                           | keep rax rdx
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+83 c0 01                                        | eax += 1
+89 04 25 04 00 20 00                            | u32[ticks] = eax
+ba 20 00 00 00                                  | edx = 0x20
+b8 20 00 00 00                                  | eax = 0x20
+ee                                              | out
+5a 58 48 cf                                     | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10150 on_key
+50 51 52                                        | keep rax rcx rdx
+ba 60 00 00 00                                  | edx = 0x60
+ec 0f b6 c0                                     | in
+8b 0c 25 08 00 20 00                            | ecx = u32[raw_head]
+88 81 40 00 20 00                               | u8[raw + rcx] = eax
+83 c1 01                                        | ecx += 1
+81 e1 ff 00 00 00                               | ecx &= 255
+89 0c 25 08 00 20 00                            | u32[raw_head] = ecx
+ba 20 00 00 00                                  | edx = 0x20
+b8 20 00 00 00                                  | eax = 0x20
+ee                                              | out
+5a 59 58 48 cf                                  | return
+cc cc cc cc cc cc cc
+
+# 0x10190 on_other
+48 cf                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x101a0 wire
+b9 10 27 00 00                                  | ecx = 10000
+ba fd 03 00 00                                  | edx = 0x3fd
+85 c9 0f 84 1d 00 00 00                         | while (ecx != 0) {
+ec 0f b6 c0                                     | in
+f7 c0 20 00 00 00 0f 84 05 00 00 00 e9 08 00 00 00 | if (eax & 0x20) { break }
+83 e9 01 e9 db ff ff ff                         | ecx -= 1
+ba f8 03 00 00                                  | edx = 0x3f8
+89 f8                                           | eax = edi
+ee                                              | out
+c3                                              | return
+cc cc cc cc cc cc cc cc
+
+# 0x101e0 wire_up
+ba f9 03 00 00 b8 00 00 00 00 ee                | edx = 0x3f9   eax = 0      out
+ba fb 03 00 00 b8 80 00 00 00 ee                | edx = 0x3fb   eax = 0x80   out
+ba f8 03 00 00 b8 01 00 00 00 ee                | edx = 0x3f8   eax = 1      out
+ba f9 03 00 00 b8 00 00 00 00 ee                | edx = 0x3f9   eax = 0      out
+ba fb 03 00 00 b8 03 00 00 00 ee                | edx = 0x3fb   eax = 3      out
+c3                                              | return
+cc cc cc cc cc cc cc cc
+
+# 0x10220 wall
+b9 a0 86 01 00                                  | ecx = 100000
+85 c9 0f 84 2d 00 00 00                         | while (ecx != 0) {
+ba 70 00 00 00 b8 0a 00 00 00 ee                | edx = 0x70   eax = 10   out
+ba 71 00 00 00 ec 0f b6 c0                      | edx = 0x71   in
+f7 c0 80 00 00 00 0f 85 05 00 00 00 e9 08 00 00 00 | if (!(eax & 0x80)) { break }
+83 e9 01 e9 cb ff ff ff                         | ecx -= 1
+ba 70 00 00 00 b8 0b 00 00 00 ee                | edx = 0x70   eax = 11   out
+ba 71 00 00 00 ec 0f b6 c0                      | edx = 0x71   in
+89 c1                                           | ecx = eax
+ba 70 00 00 00 89 f8 ee                         | edx = 0x70   eax = edi   out
+ba 71 00 00 00 ec 0f b6 c0                      | edx = 0x71   in
+f7 c1 04 00 00 00 0f 84 01 00 00 00 c3          | if (ecx & 4) { return }
+89 c1                                           | ecx = eax
+c1 e9 04                                        | ecx >>= 4
+69 c9 0a 00 00 00                               | ecx *= 10
+83 e0 0f                                        | eax &= 15
+01 c8                                           | eax += ecx
+c3                                              | return
+cc
+
+# 0x102a0 glyph
+53 41 54                                        | keep rbx r12
+44 8b 14 8d 00 70 01 00                         | r10d = u32[INK + rcx*4]
+46 8b 1c 85 00 70 01 00                         | r11d = u32[INK + r8*4]
+c1 e2 04                                        | edx <<= 4
+bb 00 00 00 00                                  | ebx = 0
+83 fb 10 0f 83 70 00 00 00                      | while (ebx < 16) {
+44 0f b6 8c 1a 00 60 01 00                      | r9d = u8[FACE + rdx + rbx]
+83 3c 25 14 1d 20 00 00 0f 84 09 00 00 00       | if (u32[heavy] != 0) {
+44 89 c8                                        | eax = r9d
+c1 e8 01                                        | eax >>= 1
+41 09 c1                                        | r9d |= eax
+89 f0                                           | eax = esi
+01 d8                                           | eax += ebx
+8b 0c 25 00 00 20 00                            | ecx = u32[pitch]
+48 0f af c1                                     | rax *= rcx
+4c 8d a4 b8 00 00 00 40                         | r12 = &[SCREEN + rax + rdi*4]
+b9 00 00 00 00                                  | ecx = 0
+83 f9 08 0f 83 23 00 00 00                      | while (ecx < 8) {
+44 89 d0                                        | eax = r10d
+41 f7 c1 80 00 00 00 0f 85 03 00 00 00 44 89 d8 | if (!(r9d & 0x80)) { eax = r11d }
+41 89 04 8c                                     | u32[r12 + rcx*4] = eax
+41 c1 e1 01                                     | r9d <<= 1
+83 c1 01 e9 d4 ff ff ff                         | ecx += 1
+83 c3 01 e9 87 ff ff ff                         | ebx += 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc
+
+# 0x10340 block
+53 41 54                                        | keep rbx r12
+49 89 fc                                        | r12 = rdi
+41 89 c9                                        | r9d = ecx
+bb 00 00 00 00                                  | ebx = 0
+44 39 cb 0f 83 37 00 00 00                      | while (ebx < r9d) {
+89 f0                                           | eax = esi
+01 d8                                           | eax += ebx
+81 f8 ff 02 00 00 0f 86 05 00 00 00 e9 22 00 00 00 | if (eax > 767) { break }
+8b 0c 25 00 00 20 00                            | ecx = u32[pitch]
+48 0f af c1                                     | rax *= rcx
+4a 8d bc a0 00 00 00 40                         | rdi = &[SCREEN + rax + r12*4]
+89 d1                                           | ecx = edx
+44 89 c0                                        | eax = r8d
+f3 ab                                           | fill32
+83 c3 01 e9 c0 ff ff ff                         | ebx += 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x103a0 newline
+c7 04 25 04 1d 20 00 00 00 00 00                | u32[col] = 0
+8b 04 25 00 1d 20 00                            | eax = u32[row]
+83 f8 2b 0f 83 0b 00 00 00                      | if (eax < 43) {
+83 c0 01                                        | eax += 1
+89 04 25 00 1d 20 00                            | u32[row] = eax
+c3                                              | return
+bf 40 01 20 00                                  | rdi = grid
+be e0 01 20 00                                  | rsi = grid + 160
+b9 b8 06 00 00                                  | ecx = 1720
+f3 a5                                           | copy32
+bf 20 1c 20 00                                  | rdi = grid + 6880
+b9 28 00 00 00                                  | ecx = 40
+b8 20 01 20 01                                  | eax = BLANK
+f3 ab                                           | fill32
+bf c0 1c 20 00                                  | rdi = stale
+b9 2c 00 00 00                                  | ecx = ROWS
+b8 01 00 00 00                                  | eax = 1
+f3 aa                                           | fill8
+c3                                              | return
+cc cc cc cc cc cc
+
+# 0x10400 putc
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+83 fb 10 0f 83 42 00 00 00                      | if (ebx < 16) {
+83 fb 0a 0f 85 21 00 00 00                      | if (ebx == 10) {
+83 3c 25 18 1d 20 00 00 0f 84 02 00 00 00 5b c3 | if (u32[aim] != 0) { return }
+bf 0a 00 00 00 e8 70 fd ff ff                   | wire(edi = 10)
+e8 6b ff ff ff                                  | newline
+5b c3                                           | return
+8b 04 25 08 1d 20 00                            | eax = u32[tone]
+81 e0 f0 00 00 00                               | eax &= 0xf0
+09 d8                                           | eax |= ebx
+89 04 25 08 1d 20 00                            | u32[tone] = eax
+5b c3                                           | return
+83 3c 25 18 1d 20 00 00 0f 84 45 00 00 00       | if (u32[aim] != 0) {
+8b 0c 25 08 1d 20 00                            | ecx = u32[tone]
+41 89 c8                                        | r8d = ecx
+41 c1 e8 04                                     | r8d >>= 4
+83 e1 0f                                        | ecx &= 15
+8b 3c 25 1c 1d 20 00 8b 34 25 20 1d 20 00 89 da e8 1d fe ff ff | glyph(edi = u32[px], esi = u32[py], edx = ebx)
+8b 04 25 1c 1d 20 00                            | eax = u32[px]
+81 f8 f0 03 00 00 0f 87 03 00 00 00 83 c0 08    | if (eax <= 1008) { eax += 8 }
+89 04 25 1c 1d 20 00                            | u32[px] = eax
+5b c3                                           | return
+89 df e8 f7 fc ff ff                            | wire(edi = ebx)
+8b 0c 25 00 1d 20 00                            | ecx = u32[row]
+c6 81 c0 1c 20 00 01                            | u8[stale + rcx] = 1
+69 c9 50 00 00 00                               | ecx *= COLS
+8b 14 25 04 1d 20 00                            | edx = u32[col]
+01 d1                                           | ecx += edx
+8b 04 25 08 1d 20 00                            | eax = u32[tone]
+c1 e0 08                                        | eax <<= 8
+09 d8                                           | eax |= ebx
+66 89 04 4d 40 01 20 00                         | u16[grid + rcx*2] = eax
+83 c2 01                                        | edx += 1
+83 fa 50 0f 83 09 00 00 00                      | if (edx < COLS) {
+89 14 25 04 1d 20 00                            | u32[col] = edx
+5b c3                                           | return
+e8 ac fe ff ff                                  | newline
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x10500 print
+53 41 54 41 55                                  | keep rbx r12 r13
+48 89 fb                                        | rbx = rdi
+41 89 f4                                        | r12d = esi
+41 bd 00 00 00 00                               | r13d = 0
+45 39 e5 0f 83 13 00 00 00                      | while (r13d < r12d) {
+42 0f b6 3c 2b                                  | edi = u8[rbx + r13]
+e8 dc fe ff ff                                  | putc
+41 83 c5 01 e9 e4 ff ff ff                      | r13d += 1
+41 5d 41 5c 5b c3                               | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10540 name
+53 41 54 41 55                                  | keep rbx r12 r13
+48 89 fb                                        | rbx = rdi
+41 89 f4                                        | r12d = esi
+41 bd 00 00 00 00                               | r13d = 0
+45 39 e5 0f 83 20 00 00 00                      | while (r13d < r12d) {
+42 0f b6 3c 2b                                  | edi = u8[rbx + r13]
+85 ff 0f 85 05 00 00 00 e9 0e 00 00 00          | if (edi == 0) { break }
+e8 8f fe ff ff                                  | putc
+41 83 c5 01 e9 d7 ff ff ff                      | r13d += 1
+41 5d 41 5c 5b c3                               | return
+
+# 0x10580 decimal
+53                                              | keep rbx
+89 f8                                           | eax = edi
+bb 00 00 00 00                                  | ebx = 0
+ba 00 00 00 00                                  | forever { edx = 0
+b9 0a 00 00 00                                  | ecx = 10
+f7 f1                                           | div ecx
+83 c2 30                                        | edx += '0'
+83 fb 0a 0f 86 05 00 00 00 e9 1b 00 00 00       | if (ebx > 10) { break }
+88 93 24 1d 20 00                               | u8[digits + rbx] = edx
+83 c3 01                                        | ebx += 1
+85 c0 0f 85 05 00 00 00 e9 05 00 00 00 e9 c8 ff ff ff | if (eax == 0) { break }
+85 db 0f 84 14 00 00 00                         | while (ebx != 0) {
+83 eb 01                                        | ebx -= 1
+0f b6 bb 24 1d 20 00                            | edi = u8[digits + rbx]
+e8 29 fe ff ff e9 e4 ff ff ff                   | putc
+5b c3                                           | return
+cc cc
+
+# 0x105e0 two
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+83 fb 0a 0f 83 0a 00 00 00 bf 30 00 00 00 e8 09 fe ff ff | if (ebx < 10) { putc(edi = '0') }
+89 df e8 82 ff ff ff                            | decimal(edi = ebx)
+5b c3                                           | return
+
+# 0x10600 hex2
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+89 d8                                           | eax = ebx
+c1 e8 04                                        | eax >>= 4
+0f b6 b8 40 70 01 00 e8 eb fd ff ff             | putc(edi = u8[HEX + rax])
+83 e3 0f                                        | ebx &= 15
+0f b6 bb 40 70 01 00 e8 dc fd ff ff             | putc(edi = u8[HEX + rbx])
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x10630 hex8
+53 41 54                                        | keep rbx r12
+89 fb                                           | ebx = edi
+41 bc 04 00 00 00                               | r12d = 4
+45 85 e4 0f 84 16 00 00 00                      | while (r12d != 0) {
+89 df                                           | edi = ebx
+c1 ef 18                                        | edi >>= 24
+e8 b2 ff ff ff                                  | hex2
+c1 e3 08                                        | ebx <<= 8
+41 83 ec 01 e9 e1 ff ff ff                      | r12d -= 1
+41 5c 5b c3                                     | return
+cc cc
+
+# 0x10660 tab
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+8b 04 25 04 1d 20 00                            | forever { eax = u32[col]
+39 d8 0f 82 05 00 00 00 e9 0f 00 00 00          | if (eax >= ebx) { break }
+bf 20 00 00 00 e8 7e fd ff ff e9 dd ff ff ff    | putc(edi = ' ')
+5b c3                                           | return
+cc cc cc cc cc cc cc
+
+# 0x10690 clear
+bf 40 01 20 00                                  | rdi = grid
+b9 e0 06 00 00                                  | ecx = 1760
+b8 20 01 20 01                                  | eax = BLANK
+f3 ab                                           | fill32
+bf c0 1c 20 00                                  | rdi = stale
+b9 2c 00 00 00                                  | ecx = ROWS
+b8 01 00 00 00                                  | eax = 1
+f3 aa                                           | fill8
+c7 04 25 00 1d 20 00 00 00 00 00                | u32[row] = 0
+c7 04 25 04 1d 20 00 00 00 00 00                | u32[col] = 0
+c3                                              | return
+cc cc cc cc cc cc cc
+
+# 0x106d0 all_stale
+bf c0 1c 20 00                                  | rdi = stale
+b9 2c 00 00 00                                  | ecx = ROWS
+b8 01 00 00 00                                  | eax = 1
+f3 aa                                           | fill8
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x106f0 flush
+53 55 41 54                                     | keep rbx rbp r12
+c7 04 25 14 1d 20 00 00 00 00 00                | u32[heavy] = 0
+8b 04 25 00 1d 20 00                            | eax = u32[row]
+69 c0 50 00 00 00                               | eax *= COLS
+8b 0c 25 04 1d 20 00                            | ecx = u32[col]
+01 c8                                           | eax += ecx
+83 3c 25 10 1d 20 00 00 0f 85 05 00 00 00 b8 c0 0d 00 00 | if (u32[cursor] == 0) { eax = 3520 }
+8b 0c 25 0c 1d 20 00                            | ecx = u32[spot]
+39 c8 0f 84 2d 00 00 00                         | if (eax != ecx) {
+89 04 25 0c 1d 20 00                            | u32[spot] = eax
+41 bc 50 00 00 00                               | r12d = COLS
+ba 00 00 00 00                                  | edx = 0
+41 f7 f4                                        | div r12d
+c6 80 c0 1c 20 00 01                            | u8[stale + rax] = 1
+89 c8                                           | eax = ecx
+ba 00 00 00 00                                  | edx = 0
+41 f7 f4                                        | div r12d
+c6 80 c0 1c 20 00 01                            | u8[stale + rax] = 1
+bb 00 00 00 00                                  | ebx = 0
+83 fb 2c 0f 83 8a 00 00 00                      | while (ebx < ROWS) {
+80 bb c0 1c 20 00 00 0f 84 75 00 00 00          | if (u8[stale + rbx] != 0) {
+c6 83 c0 1c 20 00 00                            | u8[stale + rbx] = 0
+bd 00 00 00 00                                  | ebp = 0
+83 fd 50 0f 83 60 00 00 00                      | while (ebp < COLS) {
+89 d8                                           | eax = ebx
+69 c0 50 00 00 00                               | eax *= COLS
+01 e8                                           | eax += ebp
+0f b7 14 45 40 01 20 00                         | edx = u16[grid + rax*2]
+89 d1                                           | ecx = edx
+c1 e9 08                                        | ecx >>= 8
+83 e1 0f                                        | ecx &= 15
+41 89 d0                                        | r8d = edx
+41 c1 e8 0c                                     | r8d >>= 12
+81 e2 ff 00 00 00                               | edx &= 255
+44 8b 0c 25 0c 1d 20 00                         | r9d = u32[spot]
+44 39 c8 0f 85 0b 00 00 00                      | if (eax == r9d) {
+b9 00 00 00 00                                  | ecx = 0
+41 b8 03 00 00 00                               | r8d = 3
+89 ef                                           | edi = ebp
+c1 e7 03                                        | edi <<= 3
+83 c7 10                                        | edi += LEFT
+89 de                                           | esi = ebx
+c1 e6 04                                        | esi <<= 4
+83 c6 30                                        | esi += TOP
+e8 b4 fa ff ff                                  | glyph
+83 c5 01 e9 97 ff ff ff                         | ebp += 1
+83 c3 01 e9 6d ff ff ff                         | ebx += 1
+41 5c 5d 5b c3                                  | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10810 aim_at
+c7 04 25 18 1d 20 00 01 00 00 00                | u32[aim] = 1
+89 3c 25 1c 1d 20 00                            | u32[px] = edi
+89 34 25 20 1d 20 00                            | u32[py] = esi
+89 14 25 08 1d 20 00                            | u32[tone] = edx
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10840 aim_home
+c7 04 25 18 1d 20 00 00 00 00 00                | u32[aim] = 0
+c7 04 25 14 1d 20 00 00 00 00 00                | u32[heavy] = 0
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10870 gate
+41 80 b9 00 60 3f 00 00 0f 85 07 00 00 00       | if (u8[typed + r9] == 0) {
+89 d0                                           | eax = edx
+48 c1 e0 20                                     | rax <<= 32
+c3                                              | return
+41 c1 e1 08                                     | r9d <<= 8
+41 81 c1 00 00 11 00                            | r9d += NEST
+41 ff d1                                        | bytes 0x41 0xff 0xd1
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x108a0 fold_image
+e8 cb ff ff ff                                  | gate
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x108b0 fold_memory
+e8 bb ff ff ff                                  | gate
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x108c0 fits
+0f b6 8e 30 7a 01 00                            | ecx = u8[SHAPE_SIZE + rsi]
+c1 e6 06                                        | esi <<= 6
+ba 00 00 00 00                                  | edx = 0
+39 ca 0f 83 36 00 00 00                         | while (edx < ecx) {
+80 bc 16 30 76 01 00 00 0f 84 20 00 00 00       | if (u8[SHAPE_FIXED + rsi + rdx] != 0) {
+0f b6 84 17 00 65 20 00                         | eax = u8[draft + rdi + rdx]
+44 0f b6 84 16 30 72 01 00                      | r8d = u8[SHAPE + rsi + rdx]
+44 39 c0 0f 84 06 00 00 00                      | if (eax != r8d) {
+b8 00 00 00 00                                  | eax = 0
+c3                                              | return
+83 c2 01 e9 c2 ff ff ff                         | edx += 1
+b8 01 00 00 00                                  | eax = 1
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10920 lane
+83 e7 07                                        | edi &= 7
+0f b6 87 50 70 01 00                            | eax = u8[LANE + rdi]
+c3                                              | return
+cc cc cc cc cc
+
+# 0x10930 setting
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+80 bb 00 65 20 00 41 0f 84 05 00 00 00 e9 8f 00 00 00 | if (u8[draft + rbx] != 0x41) { goto .no }
+80 bb 01 65 20 00 0f 0f 84 05 00 00 00 e9 7d 00 00 00 | if (u8[draft + rbx + 1] != 0x0f) { goto .no }
+0f b6 83 02 65 20 00                            | eax = u8[draft + rbx + 2]
+81 f8 92 00 00 00 0f 82 0c 00 00 00 81 f8 97 00 00 00 0f 86 05 00 00 00 e9 59 00 00 00 | if (eax < 0x92 || eax > 0x97) { goto .no }
+81 e8 92 00 00 00                               | eax -= 0x92
+89 04 25 28 67 20 00                            | u32[r_cc] = eax
+0f b6 bb 03 65 20 00                            | edi = u8[draft + rbx + 3]
+89 f8                                           | eax = edi
+81 e0 f8 00 00 00                               | eax &= 0xf8
+81 f8 c0 00 00 00 0f 84 05 00 00 00 e9 2c 00 00 00 | if (eax != 0xc0) { goto .no }
+e8 72 ff ff ff                                  | lane
+83 f8 03 0f 85 05 00 00 00 e9 19 00 00 00       | if (eax == 3) { goto .no }
+89 04 25 20 67 20 00                            | u32[r_z] = eax
+c7 04 25 14 67 20 00 06 00 00 00                | u32[r_kind] = SET
+b8 01 00 00 00                                  | eax = 1
+5b c3                                           | return
+b8 00 00 00 00                                  | .no: eax = 0
+5b c3                                           | return
+cc cc cc cc
+
+# 0x109e0 bank_at
+53 41 54 41 55                                  | keep rbx r12 r13
+48 89 fb                                        | rbx = rdi
+89 df be 04 00 00 00 e8 cc fe ff ff             | fits(edi = ebx, esi = 4)
+85 c0 0f 85 05 00 00 00 e9 d3 00 00 00          | if (eax == 0) { goto .no }
+83 c3 06                                        | ebx += 6
+41 bc 00 00 00 00                               | r12d = 0
+41 bd 00 00 00 00                               | r13d = 0
+41 83 fd 08 0f 83 51 00 00 00                   | while (r13d < 8) {
+81 fb f0 00 00 00 0f 86 05 00 00 00 e9 a9 00 00 00 | if (ebx > 240) { goto .no }
+89 df be 05 00 00 00 e8 89 fe ff ff             | fits(edi = ebx, esi = 5)
+85 c0 0f 85 05 00 00 00 e9 27 00 00 00          | if (eax == 0) { break }
+0f b6 83 03 65 20 00                            | eax = u8[draft + rbx + 3]
+44 39 e0 0f 83 05 00 00 00 e9 7b 00 00 00       | if (eax < r12d) { goto .no }
+83 c0 01                                        | eax += 1
+41 89 c4                                        | r12d = eax
+83 c3 12                                        | ebx += 18
+41 83 c5 01 e9 a5 ff ff ff                      | r13d += 1
+45 85 ed 0f 85 05 00 00 00 e9 5b 00 00 00       | if (r13d == 0) { goto .no }
+81 fb f0 00 00 00 0f 86 05 00 00 00 e9 4a 00 00 00 | if (ebx > 240) { goto .no }
+89 df be 06 00 00 00 e8 2a fe ff ff             | fits(edi = ebx, esi = 6)
+85 c0 0f 85 05 00 00 00 e9 31 00 00 00          | if (eax == 0) { goto .no }
+44 89 e8                                        | eax = r13d
+69 c0 12 00 00 00                               | eax *= 18
+83 c0 13                                        | eax += 19
+89 04 25 2c 67 20 00                            | u32[r_size] = eax
+c7 04 25 14 67 20 00 08 00 00 00                | u32[r_kind] = BANK
+44 89 2c 25 24 67 20 00                         | u32[r_k] = r13d
+b8 01 00 00 00                                  | eax = 1
+41 5d 41 5c 5b c3                               | return
+b8 00 00 00 00                                  | .no: eax = 0
+41 5d 41 5c 5b c3                               | return
+cc
+
+# 0x10ae0 window_at
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+89 df be 07 00 00 00 e8 d0 fd ff ff             | fits(edi = ebx, esi = 7)
+85 c0 0f 85 05 00 00 00 e9 a8 00 00 00          | if (eax == 0) { goto .no }
+0f b6 8b 1b 65 20 00                            | ecx = u8[draft + rbx + 27]
+83 f9 06 0f 86 05 00 00 00 e9 93 00 00 00       | if (ecx > 6) { goto .no }
+b8 04 00 00 00                                  | eax = 4
+d3 e0                                           | eax <<= ecx
+0f b6 93 0c 65 20 00                            | edx = u8[draft + rbx + 12]
+c1 e2 08                                        | edx <<= 8
+44 0f b6 83 0b 65 20 00                         | r8d = u8[draft + rbx + 11]
+44 09 c2                                        | edx |= r8d
+39 d0 0f 84 05 00 00 00 e9 6a 00 00 00          | if (eax != edx) { goto .no }
+44 0f b6 83 05 65 20 00                         | r8d = u8[draft + rbx + 5]
+44 01 c2                                        | edx += r8d
+81 fa 00 01 00 00 0f 86 05 00 00 00 e9 4e 00 00 00 | if (edx > 256) { goto .no }
+0f b6 83 2e 65 20 00                            | eax = u8[draft + rbx + 46]
+81 f8 92 00 00 00 0f 84 11 00 00 00 81 f8 93 00 00 00 0f 84 05 00 00 00 e9 2a 00 00 00 | if (eax != 0x92 && eax != 0x93) { goto .no }
+81 e8 92 00 00 00                               | eax -= 0x92
+89 04 25 28 67 20 00                            | u32[r_cc] = eax
+c7 04 25 2c 67 20 00 34 00 00 00                | u32[r_size] = 52
+c7 04 25 14 67 20 00 09 00 00 00                | u32[r_kind] = WINDOW
+b8 01 00 00 00                                  | eax = 1
+5b c3                                           | return
+b8 00 00 00 00                                  | .no: eax = 0
+5b c3                                           | return
+cc cc cc cc
+
+# 0x10bb0 rule_at
+53 41 54 41 55 41 56                            | keep rbx r12 r13 r14
+48 89 fb                                        | rbx = rdi
+c7 04 25 14 67 20 00 00 00 00 00                | u32[r_kind] = 0
+c7 04 25 20 67 20 00 03 00 00 00                | u32[r_z] = 3
+c7 04 25 1c 67 20 00 03 00 00 00                | u32[r_y] = 3
+44 0f b6 a3 00 65 20 00                         | r12d = u8[draft + rbx]
+44 0f b6 ab 01 65 20 00                         | r13d = u8[draft + rbx + 1]
+44 0f b6 b3 02 65 20 00                         | r14d = u8[draft + rbx + 2]
+41 83 fc 41 0f 85 1c 00 00 00 41 81 fd bb 00 00 00 0f 85 0f 00 00 00 | if (r12d == 0x41 && r13d == 0xbb) {
+89 df e8 cf fd ff ff                            | bank_at(edi = ebx)
+41 5e 41 5d 41 5c 5b c3                         | return
+41 81 fe c0 00 00 00 0f 83 05 00 00 00 e9 b8 02 00 00 | if (r14d < 0xc0) { goto .no }
+41 83 fc 44 0f 85 c5 00 00 00                   | if (r12d == 0x44) {
+41 83 fd 01 0f 85 56 00 00 00                   | if (r13d == 0x01) {
+44 89 f0                                        | eax = r14d
+83 e0 07                                        | eax &= 7
+85 c0 0f 84 05 00 00 00 e9 91 02 00 00          | if (eax != 0) { goto .no }
+44 89 f7                                        | edi = r14d
+c1 ef 03                                        | edi >>= 3
+e8 c3 fc ff ff                                  | lane
+83 f8 03 0f 85 05 00 00 00 e9 78 02 00 00       | if (eax == 3) { goto .no }
+89 04 25 18 67 20 00                            | u32[r_x] = eax
+c7 04 25 14 67 20 00 07 00 00 00                | u32[r_kind] = EMIT
+c7 04 25 2c 67 20 00 03 00 00 00                | u32[r_size] = 3
+b8 01 00 00 00                                  | eax = 1
+41 5e 41 5d 41 5c 5b c3                         | return
+41 81 fd 89 00 00 00 0f 84 05 00 00 00 e9 3c 02 00 00 | if (r13d != 0x89) { goto .no }
+41 81 fe c1 00 00 00 0f 85 0f 00 00 00          | if (r14d == 0xc1) {
+89 df e8 25 fe ff ff                            | window_at(edi = ebx)
+41 5e 41 5d 41 5c 5b c3                         | return
+89 df be 08 00 00 00 e8 f1 fb ff ff             | fits(edi = ebx, esi = 8)
+85 c0 0f 85 05 00 00 00 e9 07 02 00 00          | if (eax == 0) { goto .no }
+c7 04 25 14 67 20 00 0a 00 00 00                | u32[r_kind] = REPLACE
+c7 04 25 2c 67 20 00 13 00 00 00                | u32[r_size] = 19
+41 5e 41 5d 41 5c 5b c3                         | return
+44 89 f7 e8 1e fc ff ff                         | lane(edi = r14d)
+83 f8 03 0f 85 05 00 00 00 e9 d3 01 00 00       | if (eax == 3) { goto .no }
+89 04 25 18 67 20 00                            | u32[r_x] = eax
+41 83 fc 45 0f 85 c2 00 00 00                   | if (r12d == 0x45) {
+44 89 f7                                        | edi = r14d
+c1 ef 03                                        | edi >>= 3
+e8 f4 fb ff ff                                  | lane
+83 f8 03 0f 85 05 00 00 00 e9 a9 01 00 00       | if (eax == 3) { goto .no }
+89 04 25 1c 67 20 00                            | u32[r_y] = eax
+c7 04 25 2c 67 20 00 03 00 00 00                | u32[r_size] = 3
+41 81 fd 89 00 00 00 0f 85 10 00 00 00 c7 04 25 14 67 20 00 01 00 00 00 e9 6d 01 00 00 | if (r13d == 0x89) { u32[r_kind] = COPY goto .yes }
+41 83 fd 21 0f 85 10 00 00 00 c7 04 25 14 67 20 00 02 00 00 00 e9 53 01 00 00 | if (r13d == 0x21) { u32[r_kind] = AND goto .yes }
+41 83 fd 09 0f 85 10 00 00 00 c7 04 25 14 67 20 00 03 00 00 00 e9 39 01 00 00 | if (r13d == 0x09) { u32[r_kind] = OR goto .yes }
+41 83 fd 31 0f 85 10 00 00 00 c7 04 25 14 67 20 00 04 00 00 00 e9 1f 01 00 00 | if (r13d == 0x31) { u32[r_kind] = XOR goto .yes }
+41 83 fd 39 0f 84 05 00 00 00 e9 1d 01 00 00    | if (r13d != 0x39) { goto .no }
+c7 04 25 2c 67 20 00 07 00 00 00                | u32[r_size] = 7
+83 c3 03                                        | ebx += 3
+89 df e8 55 fb ff ff                            | setting(edi = ebx)
+41 5e 41 5d 41 5c 5b c3                         | return
+41 83 fc 41 0f 84 05 00 00 00 e9 f1 00 00 00    | if (r12d != 0x41) { goto .no }
+41 c1 ee 03                                     | r14d >>= 3
+41 83 e6 07                                     | r14d &= 7
+41 81 fd f6 00 00 00 0f 85 2a 00 00 00          | if (r13d == 0xf6) {
+41 83 fe 03 0f 84 05 00 00 00 e9 cd 00 00 00    | if (r14d != 3) { goto .no }
+c7 04 25 14 67 20 00 05 00 00 00                | u32[r_kind] = NEG
+c7 04 25 2c 67 20 00 03 00 00 00                | u32[r_size] = 3
+e9 a5 00 00 00                                  | goto .yes
+41 81 fd 80 00 00 00 0f 84 05 00 00 00 e9 a0 00 00 00 | if (r13d != 0x80) { goto .no }
+0f b6 83 03 65 20 00                            | eax = u8[draft + rbx + 3]
+89 04 25 24 67 20 00                            | u32[r_k] = eax
+c7 04 25 2c 67 20 00 04 00 00 00                | u32[r_size] = 4
+41 83 fe 04 0f 85 10 00 00 00 c7 04 25 14 67 20 00 02 00 00 00 e9 60 00 00 00 | if (r14d == 4) { u32[r_kind] = AND goto .yes }
+41 83 fe 01 0f 85 10 00 00 00 c7 04 25 14 67 20 00 03 00 00 00 e9 46 00 00 00 | if (r14d == 1) { u32[r_kind] = OR goto .yes }
+41 83 fe 06 0f 85 10 00 00 00 c7 04 25 14 67 20 00 04 00 00 00 e9 2c 00 00 00 | if (r14d == 6) { u32[r_kind] = XOR goto .yes }
+41 83 fe 07 0f 84 05 00 00 00 e9 2a 00 00 00    | if (r14d != 7) { goto .no }
+c7 04 25 2c 67 20 00 08 00 00 00                | u32[r_size] = 8
+83 c3 04                                        | ebx += 4
+89 df e8 62 fa ff ff                            | setting(edi = ebx)
+41 5e 41 5d 41 5c 5b c3                         | return
+b8 01 00 00 00                                  | .yes: eax = 1
+41 5e 41 5d 41 5c 5b c3                         | return
+b8 00 00 00 00                                  | .no: eax = 0
+41 5e 41 5d 41 5c 5b c3                         | return
+
+# 0x10ef0 right_type
+8b 04 25 1c 67 20 00                            | eax = u32[r_y]
+83 f8 03 0f 85 1a 00 00 00                      | if (eax == 3) {
+83 3c 25 24 67 20 00 01 0f 87 06 00 00 00 b8 02 00 00 00 c3 | if (u32[r_k] <= 1) { eax = 2 return }
+b8 01 00 00 00                                  | eax = 1
+c3                                              | return
+0f b6 80 0c 67 20 00                            | eax = u8[lanes + rax]
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x10f30 type_step
+53 41 54 41 55                                  | keep rbx r12 r13
+8b 1c 25 14 67 20 00                            | ebx = u32[r_kind]
+44 8b 24 25 18 67 20 00                         | r12d = u32[r_x]
+45 0f b6 ac 24 0c 67 20 00                      | r13d = u8[lanes + r12]
+83 fb 08 0f 85 0d 00 00 00 c6 04 25 0e 67 20 00 01 e9 81 01 00 00 | if (ebx == BANK) { u8[lanes + 2] = 1 goto .fine }
+83 fb 09 0f 85 0d 00 00 00 c6 04 25 0c 67 20 00 02 e9 6b 01 00 00 | if (ebx == WINDOW) { u8[lanes] = 2 goto .fine }
+83 fb 0a 0f 85 0d 00 00 00 c6 04 25 0d 67 20 00 01 e9 55 01 00 00 | if (ebx == REPLACE) { u8[lanes + 1] = 1 goto .fine }
+83 fb 07 0f 85 4c 00 00 00                      | if (ebx == EMIT) {
+45 85 ed 0f 85 05 00 00 00 e9 49 01 00 00       | if (r13d == 0) { goto .unset }
+41 83 fd 02 0f 84 0b 00 00 00 b8 09 00 00 00 41 5d 41 5c 5b c3 | if (r13d != 2) { eax = 9 return }
+83 3c 25 10 67 20 00 00 0f 84 0b 00 00 00 b8 0a 00 00 00 41 5d 41 5c 5b c3 | if (u32[emitted] != 0) { eax = 10 return }
+c7 04 25 10 67 20 00 01 00 00 00                | u32[emitted] = 1
+e9 00 01 00 00                                  | goto .fine
+83 fb 01 0f 85 1f 00 00 00                      | if (ebx == COPY) {
+e8 fe fe ff ff                                  | right_type
+85 c0 0f 85 05 00 00 00 e9 f0 00 00 00          | if (eax == 0) { goto .unset }
+41 88 84 24 0c 67 20 00                         | u8[lanes + r12] = eax
+e9 d8 00 00 00                                  | goto .fine
+45 85 ed 0f 85 05 00 00 00 e9 d5 00 00 00       | if (r13d == 0) { goto .unset }
+83 fb 05 0f 85 0e 00 00 00 41 c6 84 24 0c 67 20 00 01 e9 b3 00 00 00 | if (ebx == NEG) { u8[lanes + r12] = 1 goto .fine }
+e8 ba fe ff ff                                  | right_type
+85 c0 0f 85 05 00 00 00 e9 ac 00 00 00          | if (eax == 0) { goto .unset }
+83 fb 06 0f 85 25 00 00 00                      | if (ebx == SET) {
+8b 0c 25 20 67 20 00                            | ecx = u32[r_z]
+80 b9 0c 67 20 00 00 0f 85 05 00 00 00 e9 8a 00 00 00 | if (u8[lanes + rcx] == 0) { goto .unset }
+c6 81 0c 67 20 00 02                            | u8[lanes + rcx] = 2
+e9 73 00 00 00                                  | goto .fine
+83 fb 02 0f 85 1d 00 00 00                      | if (ebx == AND) {
+41 83 fd 02 0f 84 09 00 00 00 83 f8 02 0f 85 05 00 00 00 e9 49 00 00 00 | if (r13d == 2 || eax == 2) { goto .bit }
+e9 36 00 00 00                                  | goto .byte
+41 83 fd 02 0f 85 0e 00 00 00 83 f8 02 0f 85 05 00 00 00 e9 2c 00 00 00 | if (r13d == 2 && eax == 2) { goto .bit }
+83 fb 04 0f 85 15 00 00 00                      | if (ebx == XOR) {
+8b 0c 25 1c 67 20 00                            | ecx = u32[r_y]
+44 39 e1 0f 85 05 00 00 00 e9 0e 00 00 00       | if (ecx == r12d) { goto .bit }
+41 c6 84 24 0c 67 20 00 01                      | .byte: u8[lanes + r12] = 1
+e9 09 00 00 00                                  | goto .fine
+41 c6 84 24 0c 67 20 00 02                      | .bit: u8[lanes + r12] = 2
+b8 00 00 00 00                                  | .fine: eax = 0
+41 5d 41 5c 5b c3                               | return
+b8 08 00 00 00                                  | .unset: eax = 8
+41 5d 41 5c 5b c3                               | return
+cc cc cc cc cc cc
+
+# 0x11100 fresh_types
+c6 04 25 0c 67 20 00 01                         | u8[lanes] = 1
+c6 04 25 0d 67 20 00 01                         | u8[lanes + 1] = 1
+c6 04 25 0e 67 20 00 00                         | u8[lanes + 2] = 0
+c7 04 25 10 67 20 00 00 00 00 00                | u32[emitted] = 0
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11130 word_at
+8b 87 00 65 20 00                               | eax = u32[draft + rdi]
+c3                                              | return
+cc cc cc cc cc cc cc cc cc
+
+# 0x11140 frame
+53 41 54                                        | keep rbx r12
+8b 1c 25 00 67 20 00                            | ebx = u32[draft_size]
+83 fb 30 0f 83 09 00 00 00 b8 01 00 00 00 41 5c 5b c3 | if (ebx < 48) { eax = 1 return }
+83 eb 13                                        | ebx -= 19
+89 1c 25 04 67 20 00                            | u32[body_end] = ebx
+bf 00 00 00 00 be 00 00 00 00 e8 4b f7 ff ff    | fits(edi = 0, esi = 0)
+85 c0 0f 85 09 00 00 00 b8 02 00 00 00 41 5c 5b c3 | if (eax == 0) { eax = 2 return }
+bf 13 00 00 00 be 01 00 00 00 e8 2b f7 ff ff    | fits(edi = 19, esi = 1)
+85 c0 0f 85 09 00 00 00 b8 02 00 00 00 41 5c 5b c3 | if (eax == 0) { eax = 2 return }
+89 1c 25 08 67 20 00                            | u32[slip] = ebx
+89 df be 02 00 00 00 e8 07 f7 ff ff             | fits(edi = ebx, esi = 2)
+85 c0 0f 85 09 00 00 00 b8 03 00 00 00 41 5c 5b c3 | if (eax == 0) { eax = 3 return }
+89 df                                           | edi = ebx
+83 c7 0b                                        | edi += 11
+be 03 00 00 00 e8 e7 f6 ff ff                   | fits(esi = 3)
+85 c0 0f 85 09 00 00 00 b8 05 00 00 00 41 5c 5b c3 | if (eax == 0) { eax = 5 return }
+bf 0f 00 00 00 e8 3c ff ff ff                   | word_at(edi = 15)
+89 d9                                           | ecx = ebx
+83 e9 08                                        | ecx -= 8
+39 c8 0f 84 09 00 00 00 b8 04 00 00 00 41 5c 5b c3 | if (eax != ecx) { eax = 4 return }
+89 df                                           | edi = ebx
+83 c7 07                                        | edi += 7
+e8 1c ff ff ff                                  | word_at
+89 d9                                           | ecx = ebx
+83 e9 08                                        | ecx -= 8
+f7 d9                                           | neg ecx
+39 c8 0f 84 09 00 00 00 b8 04 00 00 00 41 5c 5b c3 | if (eax != ecx) { eax = 4 return }
+b8 00 00 00 00                                  | eax = 0
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11240 receive_draft
+53                                              | keep rbx
+c7 04 25 08 67 20 00 00 00 00 00                | u32[slip] = 0
+e8 ef fe ff ff                                  | frame
+85 c0 0f 84 02 00 00 00 5b c3                   | if (eax != 0) { return }
+e8 a0 fe ff ff                                  | fresh_types
+bb 17 00 00 00                                  | ebx = 23
+8b 04 25 04 67 20 00                            | forever { eax = u32[body_end]
+39 c3 0f 82 05 00 00 00 e9 52 00 00 00          | if (ebx >= eax) { break }
+89 1c 25 08 67 20 00                            | u32[slip] = ebx
+89 df e8 29 f9 ff ff                            | rule_at(edi = ebx)
+85 c0 0f 85 07 00 00 00 b8 06 00 00 00 5b c3    | if (eax == 0) { eax = 6 return }
+8b 04 25 2c 67 20 00                            | eax = u32[r_size]
+01 d8                                           | eax += ebx
+8b 0c 25 04 67 20 00                            | ecx = u32[body_end]
+39 c8 0f 86 07 00 00 00 b8 07 00 00 00 5b c3    | if (eax > ecx) { eax = 7 return }
+89 c3                                           | ebx = eax
+e8 74 fc ff ff                                  | type_step
+85 c0 0f 84 02 00 00 00 5b c3 e9 9a ff ff ff    | if (eax != 0) { return }
+b8 00 00 00 00                                  | eax = 0
+83 3c 25 10 67 20 00 00 0f 85 05 00 00 00 b8 0b 00 00 00 | if (u32[emitted] == 0) { eax = 11 }
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x112f0 install
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+e8 47 ff ff ff                                  | receive_draft
+85 c0 0f 84 02 00 00 00 5b c3                   | if (eax != 0) { return }
+89 d9                                           | ecx = ebx
+c1 e1 08                                        | ecx <<= 8
+ba 00 00 00 00                                  | edx = 0
+8b 34 25 00 67 20 00                            | esi = u32[draft_size]
+81 fa 00 01 00 00 0f 83 23 00 00 00             | while (edx < 256) {
+b8 cc 00 00 00                                  | eax = 0xcc
+39 f2 0f 83 07 00 00 00 0f b6 82 00 65 20 00    | if (edx < esi) { eax = u8[draft + rdx] }
+88 84 11 00 00 12 00                            | u8[NEST_IN + rcx + rdx] = eax
+83 c2 01 e9 d1 ff ff ff                         | edx += 1
+40 88 b3 c0 1d 20 00                            | u8[slot_size + rbx] = esi
+c6 83 00 60 3f 00 01                            | u8[typed + rbx] = 1
+b8 00 00 00 00                                  | eax = 0
+5b c3                                           | return
+cc cc cc cc cc cc cc cc
+
+# 0x11360 expand
+53 55 41 54                                     | keep rbx rbp r12
+83 ff 18 0f 82 0a 00 00 00 b8 00 00 00 00 41 5c 5d 5b c3 | if (edi >= POLICIES) { eax = 0 return }
+8b 04 bd c0 0a 02 00                            | eax = u32[POLICY_AT + rdi*4]
+4c 8d a0 00 60 01 00                            | r12 = &[IMAGE + rax]
+0f b6 af 20 0b 02 00                            | ebp = u8[POLICY_STATES + rdi]
+be 05 00 00 00                                  | esi = 5
+bb 00 00 00 00                                  | ebx = 0
+39 eb 0f 83 86 00 00 00                         | while (ebx < ebp) {
+41 b8 00 00 00 00                               | r8d = 0
+81 fe a0 0f 00 00 0f 86 0a 00 00 00             | forever { if (esi > 4000) { eax = 0 return }
+b8 00 00 00 00 41 5c 5d 5b c3                   | if (esi > 4000) { eax = 0 return }
+45 0f b6 0c 34                                  | r9d = u8[r12 + rsi]
+41 0f b6 54 34 01                               | edx = u8[r12 + rsi + 1]
+83 e2 0f                                        | edx &= 15
+41 0f b6 44 34 02                               | eax = u8[r12 + rsi + 2]
+83 e0 01                                        | eax &= 1
+c1 e0 07                                        | eax <<= 7
+09 c2                                           | edx |= eax
+83 c6 03                                        | esi += 3
+45 39 c8 0f 87 23 00 00 00 41 81 f8 00 01 00 00 0f 83 16 00 00 00 | while (r8d <= r9d && r8d < 256) {
+89 d8                                           | eax = ebx
+c1 e0 08                                        | eax <<= 8
+42 88 94 00 40 67 20 00                         | u8[cells + rax + r8] = edx
+41 83 c0 01 e9 d4 ff ff ff                      | r8d += 1
+41 81 f9 ff 00 00 00 0f 85 05 00 00 00 e9 05 00 00 00 e9 88 ff ff ff | if (r9d == 255) { break }
+83 c3 01 e9 72 ff ff ff                         | ebx += 1
+89 e8                                           | eax = ebp
+41 5c 5d 5b c3                                  | return
+cc cc cc cc cc
+
+# 0x11430 agree
+53 55 41 54 41 55 41 56 41 57                   | keep rbx rbp r12 r13 r14 r15
+48 89 fb                                        | rbx = rdi
+89 f7 e8 1c ff ff ff                            | expand(edi = esi)
+85 c0 0f 85 10 00 00 00 b8 03 00 00 00 41 5f 41 5e 41 5d 41 5c 5d 5b c3 | if (eax == 0) { eax = 3 return }
+41 89 c7                                        | r15d = eax
+bf 40 77 20 00                                  | rdi = used
+b9 00 01 00 00                                  | ecx = 256
+b8 00 00 00 00                                  | eax = 0
+f3 aa                                           | fill8
+89 d9                                           | ecx = ebx
+c1 e1 04                                        | ecx <<= 4
+c6 81 00 21 20 00 00                            | u8[encode + rcx] = 0
+c6 04 25 40 77 20 00 01                         | u8[used] = 1
+41 bd 01 00 00 00                               | r13d = 1
+41 be 01 00 00 00                               | r14d = 1
+45 85 f6 0f 84 21 01 00 00                      | while (r14d != 0) {
+bd 00 00 00 00                                  | ebp = 0
+44 89 f1                                        | ecx = r14d
+f7 c1 01 00 00 00 0f 85 14 00 00 00 83 fd 0f 0f 83 0b 00 00 00 | while (!(ecx & 1) && ebp < 15) {
+c1 e9 01                                        | ecx >>= 1
+83 c5 01 e9 e0 ff ff ff                         | ebp += 1
+b8 01 00 00 00                                  | eax = 1
+89 e9                                           | ecx = ebp
+d3 e0                                           | eax <<= ecx
+41 31 c6                                        | r14d ^= eax
+41 bc 00 00 00 00                               | r12d = 0
+41 81 fc 00 01 00 00 0f 83 d5 00 00 00          | while (r12d < 256) {
+44 88 24 25 40 78 20 00                         | u8[one] = r12d
+89 d8                                           | eax = ebx
+c1 e0 04                                        | eax <<= 4
+0f b6 94 28 00 21 20 00                         | edx = u8[encode + rax + rbp]
+bf 40 78 20 00 be 01 00 00 00 41 89 d9 e8 a9 f3 ff ff | fold_memory(rdi = one, esi = 1, r9d = ebx)
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+89 ea                                           | edx = ebp
+c1 e2 08                                        | edx <<= 8
+42 0f b6 94 22 40 67 20 00                      | edx = u8[cells + rdx + r12]
+89 d6                                           | esi = edx
+c1 ee 07                                        | esi >>= 7
+39 ce 0f 84 05 00 00 00 e9 c3 00 00 00          | if (esi != ecx) { goto .differs }
+83 e2 0f                                        | edx &= 15
+89 d1                                           | ecx = edx
+44 89 ee                                        | esi = r13d
+d3 ee                                           | esi >>= ecx
+89 df                                           | edi = ebx
+c1 e7 04                                        | edi <<= 4
+f7 c6 01 00 00 00 0f 84 1a 00 00 00             | if (esi & 1) {
+0f b6 b4 17 00 21 20 00                         | esi = u8[encode + rdi + rdx]
+39 c6 0f 84 05 00 00 00 e9 93 00 00 00 e9 44 00 00 00 | if (esi != eax) { goto .differs }
+80 b8 40 77 20 00 00 0f 84 10 00 00 00 b8 02 00 00 00 41 5f 41 5e 41 5d 41 5c 5d 5b c3 | if (u8[used + rax] != 0) { eax = 2 return }
+c6 80 40 77 20 00 01                            | u8[used + rax] = 1
+88 84 17 00 21 20 00                            | u8[encode + rdi + rdx] = eax
+89 df                                           | edi = ebx
+c1 e7 08                                        | edi <<= 8
+88 94 07 00 25 20 00                            | u8[decode + rdi + rax] = edx
+be 01 00 00 00                                  | esi = 1
+d3 e6                                           | esi <<= ecx
+41 09 f5                                        | r13d |= esi
+41 09 f6                                        | r14d |= esi
+41 83 c4 01 e9 1e ff ff ff e9 d6 fe ff ff       | r12d += 1
+b8 02 00 00 00                                  | eax = 2
+44 89 f9                                        | ecx = r15d
+83 e9 01                                        | ecx -= 1
+83 e1 0f                                        | ecx &= 15
+d3 e0                                           | eax <<= ecx
+83 e8 01                                        | eax -= 1
+44 39 e8 0f 84 10 00 00 00 b8 03 00 00 00 41 5f 41 5e 41 5d 41 5c 5d 5b c3 | if (eax != r13d) { eax = 3 return }
+b8 00 00 00 00                                  | eax = 0
+41 5f 41 5e 41 5d 41 5c 5d 5b c3                | return
+89 2c 25 80 78 20 00                            | .differs: u32[bad_state] = ebp
+44 89 e3                                        | ebx = r12d
+81 e3 ff 00 00 00                               | ebx &= 255
+89 1c 25 84 78 20 00                            | u32[bad_byte] = ebx
+b8 01 00 00 00                                  | eax = 1
+41 5f 41 5e 41 5d 41 5c 5d 5b c3                | return
+cc cc cc
+
+# 0x11620 slot_letters
+53 41 54                                        | keep rbx r12
+89 fb                                           | ebx = edi
+69 db 0c 00 00 00                               | ebx *= 12
+41 bc 00 00 00 00                               | r12d = 0
+41 83 fc 0c 0f 83 24 00 00 00                   | while (r12d < 12) {
+42 0f b6 bc 23 00 1e 20 00                      | edi = u8[slot_name + rbx + r12]
+85 ff 0f 85 05 00 00 00 e9 0e 00 00 00          | if (edi == 0) { break }
+e8 aa ed ff ff                                  | putc
+41 83 c4 01 e9 d2 ff ff ff                      | r12d += 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11670 hatch_all
+53 41 54 41 55                                  | keep rbx r12 r13
+bb 00 00 00 00                                  | ebx = 0
+41 bd 00 00 00 00                               | r13d = 0
+83 fb 1b 0f 83 9e 00 00 00                      | while (ebx < PROGRAMS) {
+8b 04 9d c0 01 02 00                            | eax = u32[PROGRAM_AT + rbx*4]
+48 8d b0 00 60 01 00                            | rsi = &[IMAGE + rax]
+bf 00 65 20 00                                  | rdi = draft
+b9 00 01 00 00                                  | ecx = 256
+f3 a4                                           | copy8
+0f b6 83 30 02 02 00                            | eax = u8[PROGRAM_SIZE + rbx]
+89 04 25 00 67 20 00                            | u32[draft_size] = eax
+41 89 dc                                        | r12d = ebx
+45 69 e4 0c 00 00 00                            | r12d *= 12
+b9 00 00 00 00                                  | ecx = 0
+83 f9 0c 0f 83 19 00 00 00                      | while (ecx < 12) {
+41 0f b6 84 0c 50 02 02 00                      | eax = u8[PROGRAM_NAME + r12 + rcx]
+41 88 84 0c 00 1e 20 00                         | u8[slot_name + r12 + rcx] = eax
+83 c1 01 e9 de ff ff ff                         | ecx += 1
+0f b6 83 a0 03 02 00                            | eax = u8[PROGRAM_POLICY + rbx]
+88 83 40 1d 20 00                               | u8[slot_policy + rbx] = eax
+89 df e8 fa fb ff ff                            | install(edi = ebx)
+85 c0 0f 85 21 00 00 00                         | if (eax == 0) {
+0f b6 b3 40 1d 20 00                            | esi = u8[slot_policy + rbx]
+89 df e8 24 fd ff ff                            | agree(edi = ebx)
+85 c0 0f 85 0b 00 00 00                         | if (eax == 0) {
+c6 83 80 1d 20 00 01                            | u8[slot_ready + rbx] = 1
+41 83 c5 01                                     | r13d += 1
+83 c3 01 e9 59 ff ff ff                         | ebx += 1
+44 89 e8                                        | eax = r13d
+83 f8 40 0f 86 05 00 00 00 b8 40 00 00 00       | if (eax > 64) { eax = 64 }
+41 5d 41 5c 5b c3                               | return
+cc cc
+
+# 0x11740 step
+53 41 54 41 55                                  | keep rbx r12 r13
+48 89 fb                                        | rbx = rdi
+0f b6 83 a0 78 20 00                            | eax = u8[job_file + rbx]
+44 8b 2c 85 20 34 02 00                         | r13d = u32[FILE_SIZE + rax*4]
+8b 04 85 e0 33 02 00                            | eax = u32[FILE_AT + rax*4]
+8b 0c 9d b0 78 20 00                            | ecx = u32[job_at + rbx*4]
+45 89 ec                                        | r12d = r13d
+41 29 cc                                        | r12d -= ecx
+8b 14 25 54 79 20 00                            | edx = u32[quantum]
+41 39 d4 0f 86 03 00 00 00 41 89 d4             | if (r12d > edx) { r12d = edx }
+01 c8                                           | eax += ecx
+81 f8 00 00 01 00 0f 86 0d 00 00 00 c6 83 90 78 20 00 02 41 5d 41 5c 5b c3 | if (eax > LAST - IMAGE) { u8[job_state + rbx] = 2 return }
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+44 89 e6                                        | esi = r12d
+0f b6 93 a8 78 20 00                            | edx = u8[job_seed + rbx]
+44 0f b6 8b 98 78 20 00                         | r9d = u8[job_slot + rbx]
+e8 e9 f0 ff ff                                  | fold_image
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+88 83 a8 78 20 00                               | u8[job_seed + rbx] = eax
+8b 04 9d d0 78 20 00                            | eax = u32[job_count + rbx*4]
+01 c8                                           | eax += ecx
+89 04 9d d0 78 20 00                            | u32[job_count + rbx*4] = eax
+8b 04 9d f0 78 20 00                            | eax = u32[job_turns + rbx*4]
+83 c0 01                                        | eax += 1
+89 04 9d f0 78 20 00                            | u32[job_turns + rbx*4] = eax
+8b 04 9d b0 78 20 00                            | eax = u32[job_at + rbx*4]
+44 01 e0                                        | eax += r12d
+44 39 e8 0f 82 46 00 00 00                      | if (eax >= r13d) {
+8b 04 9d 10 79 20 00                            | eax = u32[job_laps + rbx*4]
+85 c0 0f 85 28 00 00 00                         | if (eax == 0) {
+c6 83 90 78 20 00 02                            | u8[job_state + rbx] = 2
+8b 04 25 5c 79 20 00                            | eax = u32[busy]
+85 c0 0f 84 0a 00 00 00 83 e8 01 89 04 25 5c 79 20 00 | if (eax != 0) { eax -= 1 u32[busy] = eax }
+44 89 e8 e9 0f 00 00 00                         | eax = r13d
+83 e8 01                                        | eax -= 1
+89 04 9d 10 79 20 00                            | u32[job_laps + rbx*4] = eax
+b8 00 00 00 00                                  | eax = 0
+81 f8 00 00 01 00 0f 86 05 00 00 00 b8 00 00 00 00 | if (eax > LAST - IMAGE) { eax = 0 }
+89 04 9d b0 78 20 00                            | u32[job_at + rbx*4] = eax
+41 5d 41 5c 5b c3                               | return
+cc cc cc cc cc
+
+# 0x11860 take_turn
+53 41 54                                        | keep rbx r12
+83 3c 25 5c 79 20 00 00 0f 85 04 00 00 00 41 5c 5b c3 | if (u32[busy] == 0) { return }
+8b 1c 25 50 79 20 00                            | ebx = u32[turn]
+41 bc 00 00 00 00                               | r12d = 0
+41 83 fc 08 0f 83 39 00 00 00                   | while (r12d < 8) {
+83 c3 01                                        | ebx += 1
+83 e3 07                                        | ebx &= 7
+80 bb 90 78 20 00 01 0f 85 1d 00 00 00          | if (u8[job_state + rbx] == 1) {
+89 1c 25 50 79 20 00                            | u32[turn] = ebx
+89 df e8 93 fe ff ff                            | step(edi = ebx)
+c7 04 25 60 79 20 00 01 00 00 00                | u32[panel_due] = 1
+41 5c 5b c3                                     | return
+41 83 c4 01 e9 bd ff ff ff                      | r12d += 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc
+
+# 0x118d0 free_place
+b9 00 00 00 00                                  | ecx = 0
+83 f9 08 0f 83 18 00 00 00                      | while (ecx < 8) {
+80 b9 90 78 20 00 00 0f 85 03 00 00 00 89 c8 c3 | if (u8[job_state + rcx] == 0) { eax = ecx return }
+83 c1 01 e9 df ff ff ff                         | ecx += 1
+b9 00 00 00 00                                  | ecx = 0
+83 f9 08 0f 83 18 00 00 00                      | while (ecx < 8) {
+80 b9 90 78 20 00 02 0f 85 03 00 00 00 89 c8 c3 | if (u8[job_state + rcx] == 2) { eax = ecx return }
+83 c1 01 e9 df ff ff ff                         | ecx += 1
+b8 ff 00 00 00                                  | eax = 255
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11930 join
+53 41 54 41 55                                  | keep rbx r12 r13
+89 fb                                           | ebx = edi
+41 89 f4                                        | r12d = esi
+41 89 d5                                        | r13d = edx
+e8 8e ff ff ff                                  | free_place
+83 f8 07 0f 86 0b 00 00 00 b8 ff 00 00 00 41 5d 41 5c 5b c3 | if (eax > 7) { eax = 255 return }
+83 fb 0d 0f 82 0b 00 00 00 b8 ff 00 00 00 41 5d 41 5c 5b c3 | if (ebx >= FILES) { eax = 255 return }
+88 98 a0 78 20 00                               | u8[job_file + rax] = ebx
+44 88 a0 98 78 20 00                            | u8[job_slot + rax] = r12d
+44 89 e1                                        | ecx = r12d
+c1 e1 04                                        | ecx <<= 4
+0f b6 89 00 21 20 00                            | ecx = u8[encode + rcx]
+88 88 a8 78 20 00                               | u8[job_seed + rax] = ecx
+c7 04 85 b0 78 20 00 00 00 00 00                | u32[job_at + rax*4] = 0
+c7 04 85 d0 78 20 00 00 00 00 00                | u32[job_count + rax*4] = 0
+c7 04 85 f0 78 20 00 00 00 00 00                | u32[job_turns + rax*4] = 0
+c7 04 85 30 79 20 00 00 00 00 00                | u32[job_moults + rax*4] = 0
+44 89 2c 85 10 79 20 00                         | u32[job_laps + rax*4] = r13d
+c6 80 90 78 20 00 01                            | u8[job_state + rax] = 1
+8b 0c 25 5c 79 20 00                            | ecx = u32[busy]
+83 f9 08 0f 83 03 00 00 00 83 c1 01             | if (ecx < 8) { ecx += 1 }
+89 0c 25 5c 79 20 00                            | u32[busy] = ecx
+c7 04 25 60 79 20 00 01 00 00 00                | u32[panel_due] = 1
+41 5d 41 5c 5b c3                               | return
+
+# 0x119f0 moult
+53 41 54                                        | keep rbx r12
+48 89 fb                                        | rbx = rdi
+41 89 f4                                        | r12d = esi
+0f b6 83 98 78 20 00                            | eax = u8[job_slot + rbx]
+0f b6 88 40 1d 20 00                            | ecx = u8[slot_policy + rax]
+41 0f b6 94 24 40 1d 20 00                      | edx = u8[slot_policy + r12]
+39 d1 0f 84 09 00 00 00 b8 00 00 00 00 41 5c 5b c3 | if (ecx != edx) { eax = 0 return }
+41 80 bc 24 80 1d 20 00 00 0f 85 09 00 00 00 b8 00 00 00 00 41 5c 5b c3 | if (u8[slot_ready + r12] == 0) { eax = 0 return }
+c1 e0 08                                        | eax <<= 8
+0f b6 8b a8 78 20 00                            | ecx = u8[job_seed + rbx]
+0f b6 84 08 00 25 20 00                         | eax = u8[decode + rax + rcx]
+44 89 e1                                        | ecx = r12d
+c1 e1 04                                        | ecx <<= 4
+0f b6 84 01 00 21 20 00                         | eax = u8[encode + rcx + rax]
+88 83 a8 78 20 00                               | u8[job_seed + rbx] = eax
+44 88 a3 98 78 20 00                            | u8[job_slot + rbx] = r12d
+8b 04 9d 30 79 20 00                            | eax = u32[job_moults + rbx*4]
+83 c0 01                                        | eax += 1
+89 04 9d 30 79 20 00                            | u32[job_moults + rbx*4] = eax
+c7 04 25 60 79 20 00 01 00 00 00                | u32[panel_due] = 1
+b8 01 00 00 00                                  | eax = 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc
+
+# 0x11a90 next_key
+53 41 54                                        | keep rbx r12
+8b 1c 25 0c 00 20 00                            | forever { ebx = u32[raw_tail]
+8b 04 25 08 00 20 00                            | eax = u32[raw_head]
+39 d8 0f 85 09 00 00 00 b8 00 00 00 00 41 5c 5b c3 | if (eax == ebx) { eax = 0 return }
+44 0f b6 a3 40 00 20 00                         | r12d = u8[raw + rbx]
+48 8d bb 40 00 20 00                            | rdi = &[raw + rbx]
+8b 14 25 64 79 20 00                            | edx = u32[key_seed]
+89 d9                                           | ecx = ebx
+83 c1 01                                        | ecx += 1
+81 e1 ff 00 00 00                               | ecx &= 255
+89 0c 25 0c 00 20 00                            | u32[raw_tail] = ecx
+0f b6 9a 00 30 20 00                            | ebx = u8[decode + KEYS * 256 + rdx]
+be 01 00 00 00 41 b9 0b 00 00 00 e8 bf ed ff ff | fold_memory(esi = 1, r9d = KEYS)
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+89 04 25 64 79 20 00                            | u32[key_seed] = eax
+83 f9 01 0f 84 05 00 00 00 e9 81 ff ff ff       | if (ecx != 1) { continue }
+41 83 e4 7f                                     | r12d &= 127
+f7 c3 04 00 00 00 0f 84 0e 00 00 00             | if (ebx & 4) {
+41 0f b6 84 24 b0 71 01 00 e9 20 00 00 00       | eax = u8[FAR_KEYS + r12]
+89 d9                                           | ecx = ebx
+83 e1 01                                        | ecx &= 1
+c1 e1 07                                        | ecx <<= 7
+42 0f b6 84 21 b0 70 01 00                      | eax = u8[NEAR_KEYS + rcx + r12]
+f7 c3 02 00 00 00 0f 84 03 00 00 00 83 e0 1f    | if (ebx & 2) { eax &= 31 }
+85 c0 0f 84 04 00 00 00 41 5c 5b c3 e9 32 ff ff ff | if (eax != 0) { return }
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11b70 idle
+53 41 54                                        | keep rbx r12
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+8b 0c 25 68 79 20 00                            | ecx = u32[last_tick]
+39 c8 0f 84 80 00 00 00                         | if (eax != ecx) {
+89 04 25 68 79 20 00                            | u32[last_tick] = eax
+8b 1c 25 58 79 20 00                            | ebx = u32[pace]
+85 db 0f 84 0d 00 00 00                         | while (ebx != 0) {
+e8 bc fc ff ff                                  | take_turn
+83 eb 01 e9 eb ff ff ff                         | ebx -= 1
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+8b 0c 25 70 79 20 00                            | ecx = u32[scene_due]
+29 c8                                           | eax -= ecx
+83 f8 08 0f 82 18 00 00 00                      | if (eax >= 8) {
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+89 04 25 70 79 20 00                            | u32[scene_due] = eax
+e8 c8 2f 00 00                                  | scene
+e8 63 32 00 00                                  | panel
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+8b 0c 25 6c 79 20 00                            | ecx = u32[clock_due]
+29 c8                                           | eax -= ecx
+83 f8 64 0f 82 13 00 00 00                      | if (eax >= 100) {
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+89 04 25 6c 79 20 00                            | u32[clock_due] = eax
+e8 d7 30 00 00                                  | top_bar
+e8 e2 ea ff ff                                  | flush
+f4                                              | hlt
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11c20 wait_key
+e8 6b fe ff ff                                  | forever { next_key
+85 c0 0f 84 01 00 00 00 c3                      | if (eax != 0) { return }
+e8 3d ff ff ff e9 e8 ff ff ff                   | idle
+cc cc cc cc cc cc cc cc
+
+# 0x11c40 rest_here
+53                                              | keep rbx
+bf 5d 36 02 00 be 1e 00 00 00 e8 b0 e8 ff ff    | say "{dim}  any key for more, q to stop"
+e8 cb ff ff ff                                  | wait_key
+89 c3                                           | ebx = eax
+8b 04 25 00 1d 20 00                            | eax = u32[row]
+89 c1                                           | ecx = eax
+c6 81 c0 1c 20 00 01                            | u8[stale + rcx] = 1
+69 c0 a0 00 00 00                               | eax *= 160
+48 8d b8 40 01 20 00                            | rdi = &[grid + rax]
+b9 28 00 00 00                                  | ecx = 40
+b8 20 01 20 01                                  | eax = BLANK
+f3 ab                                           | fill32
+c7 04 25 04 1d 20 00 00 00 00 00                | u32[col] = 0
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+b8 00 00 00 00                                  | eax = 0
+83 fb 71 0f 84 09 00 00 00 83 fb 1b 0f 85 05 00 00 00 b8 01 00 00 00 | if (ebx == 'q' || ebx == 27) { eax = 1 }
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x11cc0 read_line
+53                                              | keep rbx
+c7 04 25 80 7a 20 00 00 00 00 00                | u32[line_size] = 0
+c7 04 25 10 1d 20 00 01 00 00 00                | u32[cursor] = 1
+e8 44 ff ff ff                                  | forever { wait_key
+89 c3                                           | ebx = eax
+8b 0c 25 80 7a 20 00                            | ecx = u32[line_size]
+83 fb 0a 0f 85 05 00 00 00 e9 b1 00 00 00       | if (ebx == 10) { break }
+83 fb 08 0f 85 1c 00 00 00                      | if (ebx == 8) {
+85 c9 0f 84 0f 00 00 00                         | if (ecx != 0) {
+83 e9 01                                        | ecx -= 1
+89 0c 25 80 7a 20 00                            | u32[line_size] = ecx
+e8 0d 01 00 00                                  | rub_out
+e9 bf ff ff ff                                  | continue
+83 fb 09 0f 85 0a 00 00 00 e8 8a 0e 00 00 e9 ac ff ff ff | if (ebx == 9) { complete continue }
+81 fb 80 00 00 00 0f 85 31 00 00 00 85 c9 0f 85 29 00 00 00 | if (ebx == 128 && ecx == 0) {
+bf 80 79 20 00                                  | rdi = line
+be c0 7a 20 00                                  | rsi = before
+b9 00 01 00 00                                  | ecx = 256
+f3 a4                                           | copy8
+8b 04 25 c0 7b 20 00                            | eax = u32[before_size]
+89 04 25 80 7a 20 00                            | u32[line_size] = eax
+e8 8d 00 00 00                                  | show_line
+e9 6f ff ff ff                                  | continue
+83 fb 20 0f 82 09 00 00 00 83 fb 7e 0f 86 05 00 00 00 e9 58 ff ff ff | if (ebx < 32 || ebx > 126) { continue }
+83 f9 3c 0f 83 17 00 00 00                      | if (ecx < 60) {
+88 99 80 79 20 00                               | u8[line + rcx] = ebx
+83 c1 01                                        | ecx += 1
+89 0c 25 80 7a 20 00                            | u32[line_size] = ecx
+89 df e8 61 e6 ff ff e9 33 ff ff ff             | putc(edi = ebx)
+c7 04 25 10 1d 20 00 00 00 00 00                | u32[cursor] = 0
+83 3c 25 80 7a 20 00 00 0f 84 1f 00 00 00       | if (u32[line_size] != 0) {
+bf c0 7a 20 00                                  | rdi = before
+be 80 79 20 00                                  | rsi = line
+b9 00 01 00 00                                  | ecx = 256
+f3 a4                                           | copy8
+8b 04 25 80 7a 20 00                            | eax = u32[line_size]
+89 04 25 c0 7b 20 00                            | u32[before_size] = eax
+e8 bf e5 ff ff                                  | newline
+bf 0a 00 00 00 e8 b5 e3 ff ff                   | wire(edi = 10)
+5b c3                                           | return
+cc cc cc
+
+# 0x11df0 show_line
+53                                              | keep rbx
+bb 00 00 00 00                                  | ebx = 0
+8b 04 25 80 7a 20 00                            | forever { eax = u32[line_size]
+39 c3 0f 82 05 00 00 00 e9 14 00 00 00          | if (ebx >= eax) { break }
+0f b6 bb 80 79 20 00 e8 ea e5 ff ff             | putc(edi = u8[line + rbx])
+83 c3 01 e9 d8 ff ff ff                         | ebx += 1
+5b c3                                           | return
+
+# 0x11e20 rub_out
+8b 0c 25 04 1d 20 00                            | ecx = u32[col]
+85 c9 0f 85 01 00 00 00 c3                      | if (ecx == 0) { return }
+83 e9 01                                        | ecx -= 1
+89 0c 25 04 1d 20 00                            | u32[col] = ecx
+8b 14 25 00 1d 20 00                            | edx = u32[row]
+c6 82 c0 1c 20 00 01                            | u8[stale + rdx] = 1
+69 d2 50 00 00 00                               | edx *= COLS
+01 ca                                           | edx += ecx
+66 c7 04 55 40 01 20 00 20 01                   | u16[grid + rdx*2] = 0x0120
+c3                                              | return
+cc cc cc cc cc
+
+# 0x11e60 show_byte
+53                                              | keep rbx
+48 89 fb                                        | rbx = rdi
+83 fb 0a 0f 85 42 00 00 00                      | if (ebx == 10) {
+e8 2e e5 ff ff                                  | newline
+bf 0a 00 00 00 e8 24 e3 ff ff                   | wire(edi = 10)
+8b 04 25 c4 7b 20 00                            | eax = u32[shown]
+83 c0 01                                        | eax += 1
+89 04 25 c4 7b 20 00                            | u32[shown] = eax
+83 f8 28 0f 82 12 00 00 00                      | if (eax >= 40) {
+c7 04 25 c4 7b 20 00 00 00 00 00                | u32[shown] = 0
+e8 8a 00 00 00                                  | keep_tone
+5b c3                                           | return
+b8 00 00 00 00                                  | eax = 0
+5b c3                                           | return
+83 fb 09 0f 85 05 00 00 00 bb 20 00 00 00       | if (ebx == 9) { ebx = ' ' }
+83 fb 0d 0f 85 05 00 00 00 bb 12 00 00 00       | if (ebx == 13) { ebx = 18 }
+83 fb 20 0f 83 0e 00 00 00 83 fb 12 0f 84 05 00 00 00 bb 16 00 00 00 | if (ebx < 32 && ebx != 18) { ebx = 22 }
+89 df e8 17 e5 ff ff                            | putc(edi = ebx)
+b8 00 00 00 00                                  | eax = 0
+83 3c 25 04 1d 20 00 00 0f 85 2a 00 00 00       | if (u32[col] == 0) {
+8b 0c 25 c4 7b 20 00                            | ecx = u32[shown]
+83 c1 01                                        | ecx += 1
+89 0c 25 c4 7b 20 00                            | u32[shown] = ecx
+83 f9 28 0f 82 10 00 00 00 c7 04 25 c4 7b 20 00 00 00 00 00 e8 0a 00 00 00 | if (ecx >= 40) { u32[shown] = 0 keep_tone }
+5b c3                                           | return
+cc cc cc cc cc cc cc cc
+
+# 0x11f30 keep_tone
+53                                              | keep rbx
+8b 1c 25 08 1d 20 00                            | ebx = u32[tone]
+e8 03 fd ff ff                                  | rest_here
+89 1c 25 08 1d 20 00                            | u32[tone] = ebx
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x11f50 cat
+53 41 54 41 55                                  | keep rbx r12 r13
+83 ff 0d 0f 82 06 00 00 00 41 5d 41 5c 5b c3    | if (edi >= FILES) { return }
+44 8b 2c bd 20 34 02 00                         | r13d = u32[FILE_SIZE + rdi*4]
+8b 04 bd e0 33 02 00                            | eax = u32[FILE_AT + rdi*4]
+89 c3                                           | ebx = eax
+41 01 dd                                        | r13d += ebx
+c7 04 25 c4 7b 20 00 00 00 00 00                | u32[shown] = 0
+44 39 eb 0f 83 32 00 00 00                      | while (ebx < r13d) {
+81 fb 00 00 01 00 0f 86 05 00 00 00 e9 21 00 00 00 | if (ebx > LAST - IMAGE) { break }
+0f b6 bb 00 60 01 00                            | edi = u8[IMAGE + rbx]
+e8 b7 fe ff ff                                  | show_byte
+85 c0 0f 84 05 00 00 00 e9 08 00 00 00          | if (eax != 0) { break }
+83 c3 01 e9 c5 ff ff ff                         | ebx += 1
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+83 3c 25 04 1d 20 00 00 0f 84 0a 00 00 00 bf 0a 00 00 00 e8 1f e4 ff ff | if (u32[col] != 0) { putc(edi = 10) }
+41 5d 41 5c 5b c3                               | return
+cc cc cc cc cc cc cc cc cc
+
+# 0x11ff0 paint
+53 55 41 54 41 55 41 56                         | keep rbx rbp r12 r13 r14
+83 ff 0d 0f 82 09 00 00 00 41 5e 41 5d 41 5c 5d 5b c3 | if (edi >= FILES) { return }
+41 89 f6                                        | r14d = esi
+44 8b 2c bd 20 34 02 00                         | r13d = u32[FILE_SIZE + rdi*4]
+8b 1c bd e0 33 02 00                            | ebx = u32[FILE_AT + rdi*4]
+41 01 dd                                        | r13d += ebx
+44 89 f0                                        | eax = r14d
+c1 e0 04                                        | eax <<= 4
+44 0f b6 a0 00 21 20 00                         | r12d = u8[encode + rax]
+bd 00 00 00 00                                  | ebp = 0
+c7 04 25 c4 7b 20 00 00 00 00 00                | u32[shown] = 0
+44 39 eb 0f 83 a3 00 00 00                      | while (ebx < r13d) {
+81 fb 00 00 01 00 0f 86 05 00 00 00 e9 92 00 00 00 | if (ebx > LAST - IMAGE) { break }
+48 8d bb 00 60 01 00                            | rdi = &[IMAGE + rbx]
+be 01 00 00 00 44 89 e2 45 89 f1 e8 32 e8 ff ff | fold_image(esi = 1, edx = r12d, r9d = r14d)
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+41 89 c4                                        | r12d = eax
+01 cd                                           | ebp += ecx
+44 89 f2                                        | edx = r14d
+c1 e2 08                                        | edx <<= 8
+0f b6 84 02 00 25 20 00                         | eax = u8[decode + rdx + rax]
+0f b6 80 a0 70 01 00                            | eax = u8[TINT + rax]
+85 c9 0f 84 05 00 00 00 b8 30 00 00 00          | if (ecx != 0) { eax = 0x30 }
+89 04 25 08 1d 20 00                            | u32[tone] = eax
+0f b6 bb 00 60 01 00                            | edi = u8[IMAGE + rbx]
+85 c9 0f 84 18 00 00 00 83 ff 0a 0f 85 0f 00 00 00 bf 12 00 00 00 e8 36 e3 ff ff bf 0a 00 00 00 | if (ecx != 0 && edi == 10) { putc(edi = 18) edi = 10 }
+e8 8c fd ff ff                                  | show_byte
+85 c0 0f 84 05 00 00 00 e9 08 00 00 00          | if (eax != 0) { break }
+83 c3 01 e9 54 ff ff ff                         | ebx += 1
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+83 3c 25 04 1d 20 00 00 0f 84 0a 00 00 00 bf 0a 00 00 00 e8 f4 e2 ff ff | if (u32[col] != 0) { putc(edi = 10) }
+bf 7b 36 02 00 be 0b 00 00 00 e8 e5 e3 ff ff    | say "{dim}  events {gold}"
+89 ef e8 5e e4 ff ff                            | decimal(edi = ebp)
+bf 86 36 02 00 be 0f 00 00 00 e8 cf e3 ff ff    | say "{dim}, last state {ice}"
+44 89 f0                                        | eax = r14d
+c1 e0 08                                        | eax <<= 8
+42 0f b6 bc 20 00 25 20 00 e8 3b e4 ff ff       | decimal(edi = u8[decode + rax + r12])
+bf 95 36 02 00 be 14 00 00 00 e8 ac e3 ff ff    | say "{dim}, carried as byte {ice}"
+44 89 e7 e8 a4 e4 ff ff                         | hex2(edi = r12d)
+bf a9 36 02 00 be 02 00 00 00 e8 95 e3 ff ff    | say "{ink}\n"
+41 5e 41 5d 41 5c 5d 5b c3                      | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x12180 tally
+53 55 41 54 41 55 41 56 41 57                   | keep rbx rbp r12 r13 r14 r15
+83 ff 0d 0f 82 0b 00 00 00 41 5f 41 5e 41 5d 41 5c 5d 5b c3 | if (edi >= FILES) { return }
+41 89 f6                                        | r14d = esi
+49 89 ff                                        | r15 = rdi
+44 8b 2c bd 20 34 02 00                         | r13d = u32[FILE_SIZE + rdi*4]
+8b 1c bd e0 33 02 00                            | ebx = u32[FILE_AT + rdi*4]
+44 89 f0                                        | eax = r14d
+c1 e0 04                                        | eax <<= 4
+44 0f b6 a0 00 21 20 00                         | r12d = u8[encode + rax]
+bd 00 00 00 00                                  | ebp = 0
+45 85 ed 0f 84 54 00 00 00                      | while (r13d != 0) {
+81 fb 00 00 01 00 0f 86 05 00 00 00 e9 43 00 00 00 | if (ebx > LAST - IMAGE) { break }
+48 8d bb 00 60 01 00                            | rdi = &[IMAGE + rbx]
+44 89 ee                                        | esi = r13d
+81 fe 00 10 00 00 0f 86 05 00 00 00 be 00 10 00 00 | if (esi > 4096) { esi = 4096 }
+56                                              | push rsi
+44 89 e2 45 89 f1 e8 99 e6 ff ff                | fold_image(edx = r12d, r9d = r14d)
+5e                                              | pop rsi
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+41 89 c4                                        | r12d = eax
+01 cd                                           | ebp += ecx
+01 f3                                           | ebx += esi
+41 29 f5 e9 a3 ff ff ff                         | r13d -= esi
+bf ab 36 02 00 be 03 00 00 00 e8 ce e2 ff ff    | say "  {gold}"
+89 ef e8 47 e3 ff ff                            | decimal(edi = ebp)
+bf ae 36 02 00 be 0d 00 00 00 e8 b8 e2 ff ff    | say " {dim}events of {ice}"
+44 89 f7 e8 d0 f3 ff ff                         | slot_letters(edi = r14d)
+bf bb 36 02 00 be 05 00 00 00 e8 a1 e2 ff ff    | say "{dim} in "
+42 8b 3c bd 20 34 02 00 e8 14 e3 ff ff          | decimal(edi = u32[FILE_SIZE + r15*4])
+bf c0 36 02 00 be 0f 00 00 00 e8 85 e2 ff ff    | say " bytes. State {ice}"
+44 89 f0                                        | eax = r14d
+c1 e0 08                                        | eax <<= 8
+42 0f b6 bc 20 00 25 20 00 e8 f1 e2 ff ff       | decimal(edi = u8[decode + rax + r12])
+bf cf 36 02 00 be 0f 00 00 00 e8 62 e2 ff ff    | say "{dim} at the end.{ink}\n"
+41 5f 41 5e 41 5d 41 5c 5d 5b c3                | return
+cc cc cc cc cc cc cc
+
+# 0x122b0 snow
+53 55 41 54 41 55                               | keep rbx rbp r12 r13
+41 89 fd                                        | r13d = edi
+bf 00 7c 20 00                                  | rdi = cells_now
+b9 50 01 00 00                                  | ecx = 336
+b8 00 00 00 00                                  | eax = 0
+f3 aa                                           | fill8
+c6 04 25 a0 7c 20 00 01                         | u8[cells_now + 160] = 1
+e8 19 e4 ff ff                                  | flush
+bf 10 00 00 00 be 30 00 00 00 ba 80 02 00 00 b9 c0 02 00 00 41 b8 1d 11 0a 00 e8 4a e0 ff ff | block(edi = LEFT, esi = TOP, edx = 640, ecx = 704, r8d = 0x0a111d)
+bd 00 00 00 00                                  | ebp = 0
+81 fd 60 01 00 00 0f 83 c3 00 00 00             | while (ebp < 352) {
+bb 00 00 00 00                                  | ebx = 0
+81 fb 40 01 00 00 0f 83 3e 00 00 00             | while (ebx < 320) {
+80 bb 00 7c 20 00 00 0f 84 29 00 00 00          | if (u8[cells_now + rbx] != 0) {
+89 df                                           | edi = ebx
+c1 e7 01                                        | edi <<= 1
+83 c7 10                                        | edi += LEFT
+89 ee                                           | esi = ebp
+c1 e6 01                                        | esi <<= 1
+83 c6 30                                        | esi += TOP
+89 e8                                           | eax = ebp
+44 8b 04 85 40 e1 01 00                         | r8d = u32[FROST + rax*4]
+ba 02 00 00 00 b9 02 00 00 00 e8 f2 df ff ff    | block(edx = 2, ecx = 2)
+83 c3 01 e9 b6 ff ff ff                         | ebx += 1
+44 89 e8                                        | eax = r13d
+c1 e0 04                                        | eax <<= 4
+44 0f b6 a0 00 21 20 00                         | r12d = u8[encode + rax]
+bb 00 00 00 00                                  | ebx = 0
+81 fb 41 01 00 00 0f 83 3c 00 00 00             | while (ebx < 321) {
+48 8d bb 00 7c 20 00                            | rdi = &[cells_now + rbx]
+be 01 00 00 00 44 89 e2 45 89 e9 e8 24 e5 ff ff | fold_memory(esi = 1, edx = r12d, r9d = r13d)
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+41 89 c4                                        | r12d = eax
+85 db 0f 84 06 00 00 00 88 8b 7f 7d 20 00       | if (ebx != 0) { u8[cells_next + rbx - 1] = ecx }
+83 c3 01 e9 b8 ff ff ff                         | ebx += 1
+bf 00 7c 20 00                                  | rdi = cells_now
+be 80 7d 20 00                                  | rsi = cells_next
+b9 40 01 00 00                                  | ecx = 320
+f3 a4                                           | copy8
+83 c5 01 e9 31 ff ff ff                         | ebp += 1
+e8 51 f8 ff ff                                  | wait_key
+e8 fc e2 ff ff                                  | all_stale
+41 5d 41 5c 5d 5b c3                            | return
+cc cc cc cc cc
+
+# 0x123e0 split
+53 41 54                                        | keep rbx r12
+c7 04 25 d8 7e 20 00 00 00 00 00                | u32[args] = 0
+bb 00 00 00 00                                  | ebx = 0
+44 0f b6 24 25 a0 22 20 00                      | r12d = u8[encode + WORDS * 16]
+8b 04 25 80 7a 20 00                            | forever { eax = u32[line_size]
+39 c3 0f 82 05 00 00 00 e9 96 00 00 00          | if (ebx >= eax) { break }
+48 8d bb 80 79 20 00                            | rdi = &[line + rbx]
+be 01 00 00 00 44 89 e2 41 b9 1a 00 00 00 e8 86 e4 ff ff | fold_memory(esi = 1, edx = r12d, r9d = WORDS)
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+41 89 c4                                        | r12d = eax
+8b 14 25 d8 7e 20 00                            | edx = u32[args]
+85 c9 0f 84 25 00 00 00                         | if (ecx != 0) {
+83 fa 03 0f 86 05 00 00 00 e9 50 00 00 00       | if (edx > 3) { break }
+88 9a d0 7e 20 00                               | u8[arg_at + rdx] = ebx
+c6 82 d4 7e 20 00 00                            | u8[arg_size + rdx] = 0
+83 c2 01                                        | edx += 1
+89 14 25 d8 7e 20 00                            | u32[args] = edx
+0f b6 80 00 3f 20 00                            | eax = u8[decode + WORDS * 256 + rax]
+83 f8 01 0f 85 21 00 00 00 85 d2 0f 84 19 00 00 00 | if (eax == 1 && edx != 0) {
+0f b6 82 d3 7e 20 00                            | eax = u8[arg_size + rdx - 1]
+83 f8 7f 0f 83 03 00 00 00 83 c0 01             | if (eax < 127) { eax += 1 }
+88 82 d3 7e 20 00                               | u8[arg_size + rdx - 1] = eax
+83 c3 01 e9 56 ff ff ff                         | ebx += 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc
+
+# 0x124b0 find
+53                                              | keep rbx
+0f b6 82 d0 7e 20 00                            | eax = u8[arg_at + rdx]
+4c 8d 88 80 79 20 00                            | r9 = &[line + rax]
+44 0f b6 92 d4 7e 20 00                         | r10d = u8[arg_size + rdx]
+41 83 fa 0c 0f 86 05 00 00 00 e9 63 00 00 00    | if (r10d > 12) { goto .none }
+b8 00 00 00 00                                  | eax = 0
+39 f0 0f 83 56 00 00 00                         | while (eax < esi) {
+41 89 c0                                        | r8d = eax
+45 69 c0 0c 00 00 00                            | r8d *= 12
+49 01 f8                                        | r8 += rdi
+b9 00 00 00 00                                  | ecx = 0
+83 f9 0c 0f 82 05 00 00 00                      | forever { if (ecx >= 12) { goto .found }
+e9 3b 00 00 00                                  | if (ecx >= 12) { goto .found }
+45 0f b6 1c 08                                  | r11d = u8[r8 + rcx]
+bb 00 00 00 00                                  | ebx = 0
+44 39 d1 0f 83 05 00 00 00 41 0f b6 1c 09       | if (ecx < r10d) { ebx = u8[r9 + rcx] }
+44 39 db 0f 84 05 00 00 00 e9 08 00 00 00       | if (ebx != r11d) { break }
+83 c1 01 e9 c4 ff ff ff                         | ecx += 1
+83 c0 01 e9 a2 ff ff ff                         | eax += 1
+b8 ff 00 00 00                                  | .none: eax = 255
+5b c3                                           | .found: return
+
+# 0x12540 find_slot
+53                                              | keep rbx
+0f b6 82 d0 7e 20 00                            | eax = u8[arg_at + rdx]
+4c 8d 88 80 79 20 00                            | r9 = &[line + rax]
+44 0f b6 92 d4 7e 20 00                         | r10d = u8[arg_size + rdx]
+41 83 fa 0c 0f 86 05 00 00 00 e9 72 00 00 00    | if (r10d > 12) { goto .none }
+b8 00 00 00 00                                  | eax = 0
+83 f8 40 0f 83 64 00 00 00                      | while (eax < 64) {
+80 b8 80 1d 20 00 00 0f 84 4f 00 00 00          | if (u8[slot_ready + rax] != 0) {
+41 89 c0                                        | r8d = eax
+45 69 c0 0c 00 00 00                            | r8d *= 12
+b9 00 00 00 00                                  | ecx = 0
+83 f9 0c 0f 82 05 00 00 00                      | forever { if (ecx >= 12) { goto .found }
+e9 3f 00 00 00                                  | if (ecx >= 12) { goto .found }
+45 0f b6 9c 08 00 1e 20 00                      | r11d = u8[slot_name + r8 + rcx]
+bb 00 00 00 00                                  | ebx = 0
+44 39 d1 0f 83 05 00 00 00 41 0f b6 1c 09       | if (ecx < r10d) { ebx = u8[r9 + rcx] }
+44 39 db 0f 84 05 00 00 00 e9 08 00 00 00       | if (ebx != r11d) { break }
+83 c1 01 e9 c0 ff ff ff                         | ecx += 1
+83 c0 01 e9 93 ff ff ff                         | eax += 1
+b8 ff 00 00 00                                  | .none: eax = 255
+5b c3                                           | .found: return
+cc
+
+# 0x125e0 number
+0f b6 8a d0 7e 20 00                            | ecx = u8[arg_at + rdx]
+44 0f b6 82 d4 7e 20 00                         | r8d = u8[arg_size + rdx]
+45 85 c0 0f 84 0a 00 00 00 41 83 f8 06 0f 86 05 00 00 00 e9 43 00 00 00 | if (r8d == 0 || r8d > 6) { goto .none }
+41 01 c8                                        | r8d += ecx
+b8 00 00 00 00                                  | eax = 0
+44 39 c1 0f 83 31 00 00 00                      | while (ecx < r8d) {
+0f b6 91 80 79 20 00                            | edx = u8[line + rcx]
+83 fa 30 0f 82 09 00 00 00 83 fa 39 0f 86 05 00 00 00 e9 14 00 00 00 | if (edx < '0' || edx > '9') { goto .none }
+69 c0 0a 00 00 00                               | eax *= 10
+01 d0                                           | eax += edx
+83 e8 30                                        | eax -= '0'
+83 c1 01 e9 c6 ff ff ff                         | ecx += 1
+c3                                              | return
+b8 ff ff ff ff                                  | .none: eax = 0xffffffff
+c3                                              | return
+
+# 0x12650 file_word
+53                                              | keep rbx
+89 d3                                           | ebx = edx
+8b 04 25 d8 7e 20 00                            | eax = u32[args]
+39 c3 0f 82 16 00 00 00                         | if (ebx >= eax) {
+bf de 36 02 00 be 19 00 00 00 e8 8f de ff ff    | say "{rose}  Which file?{dim} Try ls.{ink}\n"
+b8 ff 00 00 00                                  | eax = 255
+5b c3                                           | return
+bf 60 34 02 00 be 0d 00 00 00 89 da e8 27 fe ff ff | find(rdi = FILE_NAME, esi = FILES, edx = ebx)
+81 f8 ff 00 00 00 0f 85 14 00 00 00 bf f7 36 02 00 be 24 00 00 00 e8 5c de ff ff b8 ff 00 00 00 | if (eax == 255) { say "{rose}  No file has that name.{dim} Try ls.{ink}\n" eax = 255 }
+5b c3                                           | return
+cc cc cc cc cc
+
+# 0x126b0 program_word
+53                                              | keep rbx
+89 d3                                           | ebx = edx
+8b 04 25 d8 7e 20 00                            | eax = u32[args]
+39 c3 0f 82 16 00 00 00                         | if (ebx >= eax) {
+bf 1b 37 02 00 be 22 00 00 00 e8 2f de ff ff    | say "{rose}  Which program?{dim} Try programs.{ink}\n"
+b8 ff 00 00 00                                  | eax = 255
+5b c3                                           | return
+89 da e8 61 fe ff ff                            | find_slot(edx = ebx)
+81 f8 ff 00 00 00 0f 85 14 00 00 00 bf 3d 37 02 00 be 2d 00 00 00 e8 06 de ff ff b8 ff 00 00 00 | if (eax == 255) { say "{rose}  No program has that name.{dim} Try programs.{ink}\n" eax = 255 }
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x12710 list_files
+53                                              | keep rbx
+bb 00 00 00 00                                  | ebx = 0
+83 fb 0d 0f 83 79 00 00 00                      | while (ebx < FILES) {
+bf 6a 37 02 00 be 03 00 00 00 e8 d2 dd ff ff    | say "  {ice}"
+89 d8                                           | eax = ebx
+69 c0 0c 00 00 00                               | eax *= 12
+48 8d b8 60 34 02 00                            | rdi = &[FILE_NAME + rax]
+be 0c 00 00 00 e8 f9 dd ff ff                   | name(esi = 12)
+bf 11 00 00 00 e8 0f df ff ff                   | tab(edi = 17)
+bf 6d 37 02 00 be 01 00 00 00 e8 a0 dd ff ff    | say "{dim}"
+8b 3c 9d 20 34 02 00 e8 14 de ff ff             | decimal(edi = u32[FILE_SIZE + rbx*4])
+bf 1a 00 00 00 e8 ea de ff ff                   | tab(edi = 26)
+8b 04 9d 10 36 02 00                            | eax = u32[FILE_NOTE + rbx*4]
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+0f b6 b3 50 36 02 00                            | esi = u8[FILE_NOTE_SIZE + rbx]
+e8 10 00 00 00                                  | say_note
+83 c3 01 e9 7e ff ff ff                         | ebx += 1
+5b c3                                           | return
+cc cc cc cc cc cc
+
+# 0x127a0 say_note
+e8 5b dd ff ff                                  | print
+bf a9 36 02 00 be 02 00 00 00 e8 4c dd ff ff    | say "{ink}\n"
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x127c0 list_programs
+53                                              | keep rbx
+bf 6e 37 02 00 be 30 00 00 00 e8 30 dd ff ff    | say "{dim}  name        bytes states policy       about{ink}\n"
+bb 00 00 00 00                                  | ebx = 0
+83 fb 40 0f 83 ba 00 00 00                      | while (ebx < 64) {
+0f b6 83 80 1d 20 00                            | eax = u8[slot_ready + rbx]
+85 c0 0f 84 a3 00 00 00                         | if (eax != 0) {
+83 f8 02 0f 85 14 00 00 00 bf 9e 37 02 00 be 01 00 00 00 e8 fb dc ff ff e9 0f 00 00 00 bf 9f 37 02 00 be 01 00 00 00 e8 e7 dc ff ff | if (eax == 2) { say "{gold}" } else { say "{ice}" }
+bf a0 37 02 00 be 02 00 00 00 e8 d8 dc ff ff    | say "  "
+89 df e8 f1 ed ff ff                            | slot_letters(edi = ebx)
+bf 0e 00 00 00 e8 27 de ff ff                   | tab(edi = 14)
+bf 6d 37 02 00 be 01 00 00 00 e8 b8 dc ff ff    | say "{dim}"
+0f b6 bb c0 1d 20 00 e8 2c dd ff ff             | decimal(edi = u8[slot_size + rbx])
+bf 14 00 00 00 e8 02 de ff ff                   | tab(edi = 20)
+0f b6 83 40 1d 20 00                            | eax = u8[slot_policy + rbx]
+83 f8 18 0f 83 0c 00 00 00 0f b6 b8 20 0b 02 00 e8 06 dd ff ff | if (eax < POLICIES) { decimal(edi = u8[POLICY_STATES + rax]) }
+bf 1b 00 00 00 e8 dc dd ff ff                   | tab(edi = 27)
+0f b6 bb 40 1d 20 00 e8 10 00 00 00             | policy_words(edi = u8[slot_policy + rbx])
+83 c3 01 e9 3d ff ff ff                         | ebx += 1
+5b c3                                           | return
+cc cc cc cc cc cc
+
+# 0x128a0 policy_words
+53                                              | keep rbx
+89 fb                                           | ebx = edi
+83 fb 18 0f 82 07 00 00 00 e8 ef da ff ff 5b c3 | if (ebx >= POLICIES) { newline return }
+89 d8                                           | eax = ebx
+69 c0 0c 00 00 00                               | eax *= 12
+48 8d b8 40 0b 02 00                            | rdi = &[POLICY_NAME + rax]
+be 0c 00 00 00 e8 74 dc ff ff                   | name(esi = 12)
+bf 28 00 00 00 e8 8a dd ff ff                   | tab(edi = 40)
+8b 04 9d 80 0e 02 00                            | eax = u32[POLICY_NOTE + rbx*4]
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+0f b6 b3 e0 0e 02 00                            | esi = u8[POLICY_NOTE_SIZE + rbx]
+e8 b0 fe ff ff                                  | say_note
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x12900 list_commands
+53                                              | keep rbx
+bb 00 00 00 00                                  | ebx = 0
+83 fb 15 0f 83 a5 00 00 00                      | while (ebx < COMMANDS) {
+bf ab 36 02 00 be 03 00 00 00 e8 e2 db ff ff    | say "  {gold}"
+89 d8                                           | eax = ebx
+69 c0 0c 00 00 00                               | eax *= 12
+48 8d b8 00 0f 02 00                            | rdi = &[COMMAND_NAME + rax]
+be 0c 00 00 00 e8 09 dc ff ff                   | name(esi = 12)
+bf 0c 00 00 00 e8 1f dd ff ff                   | tab(edi = 12)
+bf 9f 37 02 00 be 01 00 00 00 e8 b0 db ff ff    | say "{ice}"
+8b 04 9d 60 10 02 00                            | eax = u32[COMMAND_USE + rbx*4]
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+0f b6 b3 c0 10 02 00 e8 96 db ff ff             | print(esi = u8[COMMAND_USE_SIZE + rbx])
+bf 20 00 00 00 e8 ec dc ff ff                   | tab(edi = 32)
+bf a2 37 02 00 be 01 00 00 00 e8 7d db ff ff    | say "{ink}"
+8b 04 9d 60 13 02 00                            | eax = u32[COMMAND_NOTE + rbx*4]
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+0f b6 b3 c0 13 02 00 e8 63 db ff ff             | print(esi = u8[COMMAND_NOTE_SIZE + rbx])
+e8 fe d9 ff ff                                  | newline
+bf 0a 00 00 00 e8 f4 d7 ff ff                   | wire(edi = 10)
+83 c3 01 e9 52 ff ff ff                         | ebx += 1
+bf a3 37 02 00 be 32 00 00 00 e8 3d db ff ff    | say "{dim}\n  Up brings back a line. Tab completes a word.{ink}\n"
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x129d0 list_jobs
+53 41 54                                        | keep rbx r12
+41 bc 00 00 00 00                               | r12d = 0
+bb 00 00 00 00                                  | ebx = 0
+83 fb 08 0f 83 29 01 00 00                      | while (ebx < 8) {
+0f b6 83 90 78 20 00                            | eax = u8[job_state + rbx]
+85 c0 0f 84 12 01 00 00                         | if (eax != 0) {
+41 bc 01 00 00 00                               | r12d = 1
+bf ab 36 02 00 be 03 00 00 00 e8 f5 da ff ff    | say "  {gold}"
+89 df                                           | edi = ebx
+83 c7 01                                        | edi += 1
+e8 6b db ff ff                                  | decimal
+bf 6a 37 02 00 be 03 00 00 00 e8 dc da ff ff    | say "  {ice}"
+0f b6 bb 98 78 20 00 e8 f0 eb ff ff             | slot_letters(edi = u8[job_slot + rbx])
+bf 12 00 00 00 e8 26 dc ff ff                   | tab(edi = 18)
+bf 6d 37 02 00 be 01 00 00 00 e8 b7 da ff ff    | say "{dim}"
+89 df e8 e0 00 00 00                            | job_file_name(edi = ebx)
+bf 20 00 00 00 e8 06 dc ff ff                   | tab(edi = 32)
+bf a2 37 02 00 be 01 00 00 00 e8 97 da ff ff    | say "{ink}"
+8b 3c 9d d0 78 20 00 e8 0b db ff ff             | decimal(edi = u32[job_count + rbx*4])
+bf 2a 00 00 00 e8 e1 db ff ff                   | tab(edi = 42)
+bf d5 37 02 00 be 07 00 00 00 e8 72 da ff ff    | say "{dim}turns "
+8b 3c 9d f0 78 20 00 e8 e6 da ff ff             | decimal(edi = u32[job_turns + rbx*4])
+bf 38 00 00 00 e8 bc db ff ff                   | tab(edi = 56)
+bf dc 37 02 00 be 06 00 00 00 e8 4d da ff ff    | say "byte {ice}"
+0f b6 bb a8 78 20 00 e8 41 db ff ff             | hex2(edi = u8[job_seed + rbx])
+80 bb 90 78 20 00 02 0f 85 0f 00 00 00 bf e2 37 02 00 be 07 00 00 00 e8 25 da ff ff | if (u8[job_state + rbx] == 2) { say "{leaf}  done" }
+8b 04 9d 30 79 20 00                            | eax = u32[job_moults + rbx*4]
+85 c0 0f 84 0f 00 00 00 bf e9 37 02 00 be 0a 00 00 00 e8 07 da ff ff | if (eax != 0) { say "{rose}  moulted" }
+bf a9 36 02 00 be 02 00 00 00 e8 f8 d9 ff ff    | say "{ink}\n"
+83 c3 01 e9 ce fe ff ff                         | ebx += 1
+45 85 e4 0f 85 0f 00 00 00 bf f3 37 02 00 be 36 00 00 00 e8 d8 d9 ff ff | if (r12d == 0) { say "{dim}  Nobody is working. Try {gold}send catalog.json json 40{ink}\n" }
+41 5c 5b c3                                     | return
+cc cc cc cc
+
+# 0x12b30 job_file_name
+0f b6 87 a0 78 20 00                            | eax = u8[job_file + rdi]
+69 c0 0c 00 00 00                               | eax *= 12
+48 8d b8 60 34 02 00                            | rdi = &[FILE_NAME + rax]
+be 0c 00 00 00 e8 f2 d9 ff ff                   | name(esi = 12)
+c3                                              | return
+cc
+
+# 0x12b50 job_word
+83 3c 25 d8 7e 20 00 02 0f 83 05 00 00 00 e9 38 00 00 00 | if (u32[args] < 2) { goto .no }
+ba 01 00 00 00 e8 73 fa ff ff                   | number(edx = 1)
+85 c0 0f 84 09 00 00 00 83 f8 08 0f 86 05 00 00 00 e9 18 00 00 00 | if (eax == 0 || eax > 8) { goto .no }
+83 e8 01                                        | eax -= 1
+89 c1                                           | ecx = eax
+80 b9 90 78 20 00 01 0f 84 05 00 00 00 e9 01 00 00 00 | if (u8[job_state + rcx] != 1) { goto .no }
+c3                                              | return
+bf 29 38 02 00 be 22 00 00 00 e8 56 d9 ff ff    | .no: say "{rose}  Which working job?{dim} Try jobs.{ink}\n"
+b8 ff 00 00 00                                  | eax = 255
+c3                                              | return
+
+# 0x12bb0 complete
+53 55 41 54 41 55                               | keep rbx rbp r12 r13
+e8 25 f8 ff ff                                  | split
+8b 1c 25 d8 7e 20 00                            | ebx = u32[args]
+85 db 0f 85 07 00 00 00 41 5d 41 5c 5d 5b c3    | if (ebx == 0) { return }
+83 eb 01                                        | ebx -= 1
+44 0f b6 a3 d0 7e 20 00                         | r12d = u8[arg_at + rbx]
+44 0f b6 ab d4 7e 20 00                         | r13d = u8[arg_size + rbx]
+44 89 e0                                        | eax = r12d
+44 01 e8                                        | eax += r13d
+8b 0c 25 80 7a 20 00                            | ecx = u32[line_size]
+39 c8 0f 84 07 00 00 00 41 5d 41 5c 5d 5b c3    | if (eax != ecx) { return }
+85 db 0f 85 0f 00 00 00                         | if (ebx == 0) {
+bf 00 0f 02 00                                  | rdi = COMMAND_NAME
+be 15 00 00 00 e9 0a 00 00 00                   | esi = COMMANDS
+bf 60 34 02 00                                  | rdi = FILE_NAME
+be 0d 00 00 00                                  | esi = FILES
+44 89 e2 44 89 e9 e8 54 01 00 00                | match_start(edx = r12d, ecx = r13d)
+81 f8 ff 00 00 00 0f 85 70 00 00 00 85 db 0f 84 68 00 00 00 | if (eax == 255 && ebx != 0) {
+44 89 e2 44 89 e9 e8 b5 01 00 00                | match_slot(edx = r12d, ecx = r13d)
+81 f8 ff 00 00 00 0f 85 07 00 00 00 41 5d 41 5c 5d 5b c3 | if (eax == 255) { return }
+69 c0 0c 00 00 00                               | eax *= 12
+48 8d 98 00 1e 20 00                            | rbx = &[slot_name + rax]
+44 89 ed                                        | ebp = r13d
+83 fd 0c 0f 83 20 00 00 00                      | while (ebp < 12) {
+0f b6 3c 2b                                     | edi = u8[rbx + rbp]
+e8 a0 00 00 00                                  | type_more
+85 c0 0f 85 07 00 00 00 41 5d 41 5c 5d 5b c3    | if (eax == 0) { return }
+83 c5 01 e9 d7 ff ff ff                         | ebp += 1
+bf 20 00 00 00 e8 7f 00 00 00                   | type_more(edi = ' ')
+41 5d 41 5c 5d 5b c3                            | return
+83 f8 40 0f 82 07 00 00 00 41 5d 41 5c 5d 5b c3 | if (eax >= 64) { return }
+69 c0 0c 00 00 00                               | eax *= 12
+85 db 0f 85 0c 00 00 00 48 8d 98 00 0f 02 00 e9 07 00 00 00 48 8d 98 60 34 02 00 | if (ebx == 0) { rbx = &[COMMAND_NAME + rax] } else { rbx = &[FILE_NAME + rax] }
+44 89 ed                                        | ebp = r13d
+83 fd 0c 0f 83 20 00 00 00                      | while (ebp < 12) {
+0f b6 3c 2b                                     | edi = u8[rbx + rbp]
+e8 32 00 00 00                                  | type_more
+85 c0 0f 85 07 00 00 00 41 5d 41 5c 5d 5b c3    | if (eax == 0) { return }
+83 c5 01 e9 d7 ff ff ff                         | ebp += 1
+bf 20 00 00 00 e8 11 00 00 00                   | type_more(edi = ' ')
+41 5d 41 5c 5d 5b c3                            | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x12d20 type_more
+53 41 54                                        | keep rbx r12
+41 bc 01 00 00 00                               | r12d = 1
+89 fb                                           | ebx = edi
+85 db 0f 85 0b 00 00 00 bb 20 00 00 00 41 bc 00 00 00 00 | if (ebx == 0) { ebx = ' ' r12d = 0 }
+8b 0c 25 80 7a 20 00                            | ecx = u32[line_size]
+83 f9 3c 0f 82 09 00 00 00 b8 00 00 00 00 41 5c 5b c3 | if (ecx >= 60) { eax = 0 return }
+88 99 80 79 20 00                               | u8[line + rcx] = ebx
+83 c1 01                                        | ecx += 1
+89 0c 25 80 7a 20 00                            | u32[line_size] = ecx
+89 df e8 92 d6 ff ff                            | putc(edi = ebx)
+44 89 e0                                        | eax = r12d
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x12d80 match_start
+85 c9 0f 84 09 00 00 00 83 f9 0c 0f 86 06 00 00 00 b8 ff 00 00 00 c3 | if (ecx == 0 || ecx > 12) { eax = 255 return }
+4c 8d 8a 80 79 20 00                            | r9 = &[line + rdx]
+b8 00 00 00 00                                  | eax = 0
+39 f0 0f 83 43 00 00 00                         | while (eax < esi) {
+41 89 c0                                        | r8d = eax
+45 69 c0 0c 00 00 00                            | r8d *= 12
+49 01 f8                                        | r8 += rdi
+ba 00 00 00 00                                  | edx = 0
+39 ca 0f 82 01 00 00 00                         | forever { if (edx >= ecx) { return }
+c3                                              | if (edx >= ecx) { return }
+45 0f b6 14 10                                  | r10d = u8[r8 + rdx]
+45 0f b6 1c 11                                  | r11d = u8[r9 + rdx]
+45 39 da 0f 84 05 00 00 00 e9 08 00 00 00       | if (r10d != r11d) { break }
+83 c2 01 e9 d7 ff ff ff                         | edx += 1
+83 c0 01 e9 b5 ff ff ff                         | eax += 1
+b8 ff 00 00 00                                  | eax = 255
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x12e00 match_slot
+85 c9 0f 84 09 00 00 00 83 f9 0c 0f 86 06 00 00 00 b8 ff 00 00 00 c3 | if (ecx == 0 || ecx > 12) { eax = 255 return }
+4c 8d 8a 80 79 20 00                            | r9 = &[line + rdx]
+b8 00 00 00 00                                  | eax = 0
+83 f8 40 0f 83 51 00 00 00                      | while (eax < 64) {
+80 b8 80 1d 20 00 00 0f 84 3c 00 00 00          | if (u8[slot_ready + rax] != 0) {
+41 89 c0                                        | r8d = eax
+45 69 c0 0c 00 00 00                            | r8d *= 12
+ba 00 00 00 00                                  | edx = 0
+39 ca 0f 82 01 00 00 00                         | forever { if (edx >= ecx) { return }
+c3                                              | if (edx >= ecx) { return }
+45 0f b6 94 10 00 1e 20 00                      | r10d = u8[slot_name + r8 + rdx]
+45 0f b6 1c 11                                  | r11d = u8[r9 + rdx]
+45 39 da 0f 84 05 00 00 00 e9 08 00 00 00       | if (r10d != r11d) { break }
+83 c2 01 e9 d3 ff ff ff                         | edx += 1
+83 c0 01 e9 a6 ff ff ff                         | eax += 1
+b8 ff 00 00 00                                  | eax = 255
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x12e90 command
+53 41 54 41 55                                  | keep rbx r12 r13
+e8 46 f5 ff ff                                  | split
+83 3c 25 d8 7e 20 00 00 0f 85 06 00 00 00 41 5d 41 5c 5b c3 | if (u32[args] == 0) { return }
+bf 00 0f 02 00 be 15 00 00 00 ba 00 00 00 00 e8 ee f5 ff ff | find(rdi = COMMAND_NAME, esi = COMMANDS, edx = 0)
+89 c3                                           | ebx = eax
+81 fb ff 00 00 00 0f 85 15 00 00 00             | if (ebx == 255) {
+bf 4b 38 02 00 be 28 00 00 00 e8 21 d6 ff ff    | say "{rose}  I do not know that word.{dim} Try help.{ink}\n"
+41 5d 41 5c 5b c3                               | return
+85 db 0f 85 0b 00 00 00 e8 0e fa ff ff 41 5d 41 5c 5b c3 | if (ebx == C_HELP) { list_commands return }
+83 fb 02 0f 85 0b 00 00 00 e8 0a f8 ff ff 41 5d 41 5c 5b c3 | if (ebx == C_LS) { list_files return }
+83 fb 04 0f 85 0b 00 00 00 e8 a6 f8 ff ff 41 5d 41 5c 5b c3 | if (ebx == C_PROGRAMS) { list_programs return }
+83 fb 08 0f 85 0b 00 00 00 e8 a2 fa ff ff 41 5d 41 5c 5b c3 | if (ebx == C_JOBS) { list_jobs return }
+83 fb 14 0f 85 0b 00 00 00 e8 4e d7 ff ff 41 5d 41 5c 5b c3 | if (ebx == C_CLEAR) { clear return }
+83 fb 03 0f 85 26 00 00 00                      | if (ebx == C_CAT) {
+ba 01 00 00 00 e8 f5 f6 ff ff                   | file_word(edx = 1)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+89 c7 e8 df ef ff ff                            | cat(edi = eax)
+41 5d 41 5c 5b c3                               | return
+83 fb 01 0f 85 10 00 00 00 bf 00 00 00 00 e8 c6 ef ff ff 41 5d 41 5c 5b c3 | if (ebx == C_ABOUT) { cat(edi = F_ABOUT) return }
+83 fb 13 0f 85 10 00 00 00 bf 04 00 00 00 e8 ad ef ff ff 41 5d 41 5c 5b c3 | if (ebx == C_POWERS) { cat(edi = F_POWERS) return }
+83 fb 05 0f 84 12 00 00 00 83 fb 06 0f 84 09 00 00 00 83 fb 07 0f 85 10 01 00 00 | if (ebx == C_PAINT || ebx == C_COUNT || ebx == C_SEND) {
+ba 01 00 00 00 e8 82 f6 ff ff                   | file_word(edx = 1)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+41 89 c4                                        | r12d = eax
+ba 02 00 00 00 e8 c6 f6 ff ff                   | program_word(edx = 2)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+41 89 c5                                        | r13d = eax
+83 fb 05 0f 85 11 00 00 00 44 89 e7 44 89 ee e8 e0 ef ff ff 41 5d 41 5c 5b c3 | if (ebx == C_PAINT) { paint(edi = r12d, esi = r13d) return }
+83 fb 06 0f 85 11 00 00 00 44 89 e7 44 89 ee e8 56 f1 ff ff 41 5d 41 5c 5b c3 | if (ebx == C_COUNT) { tally(edi = r12d, esi = r13d) return }
+b8 00 00 00 00                                  | eax = 0
+83 3c 25 d8 7e 20 00 03 0f 86 36 00 00 00       | if (u32[args] > 3) {
+ba 03 00 00 00 e8 93 f5 ff ff                   | number(edx = 3)
+85 c0 0f 84 0c 00 00 00 81 f8 9f 86 01 00 0f 86 15 00 00 00 bf 73 38 02 00 be 2a 00 00 00 e8 90 d4 ff ff 41 5d 41 5c 5b c3 | if (eax == 0 || eax > 99999) { say "{rose}  How many times? A number up to 99999.{ink}\n" return }
+83 e8 01                                        | eax -= 1
+44 89 e7 44 89 ee 89 c2 e8 aa e8 ff ff          | join(edi = r12d, esi = r13d, edx = eax)
+83 f8 07 0f 86 15 00 00 00 bf 9d 38 02 00 be 30 00 00 00 e8 62 d4 ff ff 41 5d 41 5c 5b c3 | if (eax > 7) { say "{rose}  The huddle is full. Eight can work at once.{ink}\n" return }
+89 c3                                           | ebx = eax
+bf cd 38 02 00 be 08 00 00 00 e8 4b d4 ff ff    | say "  {dim}Job {gold}"
+83 c3 01                                        | ebx += 1
+89 df e8 c1 d4 ff ff                            | decimal(edi = ebx)
+bf d5 38 02 00 be 16 00 00 00 e8 32 d4 ff ff    | say "{dim} joined the huddle.{ink}\n"
+41 5d 41 5c 5b c3                               | return
+83 fb 09 0f 85 ac 00 00 00                      | if (ebx == C_MOULT) {
+e8 6e fa ff ff                                  | job_word
+83 f8 07 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 7) { return }
+41 89 c4                                        | r12d = eax
+ba 02 00 00 00 e8 b2 f5 ff ff                   | program_word(edx = 2)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+41 89 c5                                        | r13d = eax
+41 0f b6 9c 24 a8 78 20 00                      | ebx = u8[job_seed + r12]
+44 89 e7 44 89 ee e8 cc e8 ff ff                | moult(edi = r12d, esi = r13d)
+85 c0 0f 85 15 00 00 00 bf eb 38 02 00 be 52 00 00 00 e8 c5 d3 ff ff 41 5d 41 5c 5b c3 | if (eax == 0) { say "{rose}  That program follows a different policy, so the job would change its meaning.{ink}\n" return }
+bf 3d 39 02 00 be 1b 00 00 00 e8 b0 d3 ff ff    | say "  {dim}New feathers. The byte {ice}"
+89 df e8 a9 d4 ff ff                            | hex2(edi = ebx)
+bf 58 39 02 00 be 0a 00 00 00 e8 9a d3 ff ff    | say "{dim} became {ice}"
+41 0f b6 bc 24 a8 78 20 00 e8 8c d4 ff ff       | hex2(edi = u8[job_seed + r12])
+bf 62 39 02 00 be 1a 00 00 00 e8 7d d3 ff ff    | say "{dim} and the count goes on.{ink}\n"
+41 5d 41 5c 5b c3                               | return
+83 fb 0a 0f 85 53 00 00 00                      | if (ebx == C_PACE) {
+b8 ff ff ff ff                                  | eax = 0xffffffff
+83 3c 25 d8 7e 20 00 01 0f 86 0a 00 00 00 ba 01 00 00 00 e8 31 f4 ff ff | if (u32[args] > 1) { number(edx = 1) }
+85 c0 0f 84 0c 00 00 00 81 f8 00 10 00 00 0f 86 15 00 00 00 bf 7c 39 02 00 be 3a 00 00 00 e8 2e d3 ff ff 41 5d 41 5c 5b c3 | if (eax == 0 || eax > 4096) { say "{rose}  A pace is a number of turns per tick, from 1 to 4096.{ink}\n" return }
+89 04 25 58 79 20 00                            | u32[pace] = eax
+41 5d 41 5c 5b c3                               | return
+83 fb 0b 0f 85 26 00 00 00                      | if (ebx == C_RULES) {
+ba 01 00 00 00 e8 b8 f4 ff ff                   | program_word(edx = 1)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+89 c7 e8 82 07 00 00                            | rules(edi = eax)
+41 5d 41 5c 5b c3                               | return
+83 fb 0c 0f 85 0b 00 00 00 e8 be 07 00 00 41 5d 41 5c 5b c3 | if (ebx == C_LAY) { lay_word return }
+83 fb 11 0f 85 26 00 00 00                      | if (ebx == C_BROOD) {
+ba 01 00 00 00 e8 75 f4 ff ff                   | program_word(edx = 1)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+89 c7 e8 af 12 00 00                            | brood(edi = eax)
+41 5d 41 5c 5b c3                               | return
+83 fb 0d 0f 85 39 00 00 00                      | if (ebx == C_SNOW) {
+b8 14 00 00 00                                  | eax = RULE30
+83 3c 25 d8 7e 20 00 01 0f 86 19 00 00 00       | if (u32[args] > 1) {
+ba 01 00 00 00 e8 33 f4 ff ff                   | program_word(edx = 1)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+89 c7 e8 1d f0 ff ff                            | snow(edi = eax)
+41 5d 41 5c 5b c3                               | return
+83 fb 10 0f 85 0b 00 00 00 e8 19 14 00 00 41 5d 41 5c 5b c3 | if (ebx == C_KEEP) { keep_word return }
+83 fb 12 0f 85 0b 00 00 00 e8 c5 10 00 00 41 5d 41 5c 5b c3 | if (ebx == C_EGG) { show_egg return }
+83 fb 0f 0f 85 0b 00 00 00 e8 61 15 00 00 41 5d 41 5c 5b c3 | if (ebx == C_SING) { sing return }
+83 fb 0e 0f 85 26 00 00 00                      | if (ebx == C_SCAN) {
+ba 01 00 00 00 e8 68 f3 ff ff                   | file_word(edx = 1)
+83 f8 3f 0f 86 06 00 00 00 41 5d 41 5c 5b c3    | if (eax > 63) { return }
+89 c7 e8 12 00 00 00                            | scan(edi = eax)
+41 5d 41 5c 5b c3 41 5d 41 5c 5b c3             | return
+cc cc cc cc cc cc
+
+# 0x13310 scan
+53 55 41 54 41 55                               | keep rbx rbp r12 r13
+83 ff 0d 0f 82 07 00 00 00 41 5d 41 5c 5d 5b c3 | if (edi >= FILES) { return }
+44 8b 2c bd 20 34 02 00                         | r13d = u32[FILE_SIZE + rdi*4]
+8b 1c bd e0 33 02 00                            | ebx = u32[FILE_AT + rdi*4]
+41 01 dd                                        | r13d += ebx
+44 0f b6 24 25 90 22 20 00                      | r12d = u8[encode + VOWELS * 16]
+bd 00 00 00 00                                  | ebp = 0
+c7 04 25 c4 7b 20 00 00 00 00 00                | u32[shown] = 0
+44 39 eb 0f 83 a7 00 00 00                      | while (ebx < r13d) {
+81 fb 00 00 01 00 0f 86 05 00 00 00 e9 96 00 00 00 | if (ebx > LAST - IMAGE) { break }
+48 8d bb 00 60 01 00                            | rdi = &[IMAGE + rbx]
+be 01 00 00 00 44 89 e2 41 b9 19 00 00 00 e8 1b d5 ff ff | fold_image(esi = 1, edx = r12d, r9d = VOWELS)
+89 c1                                           | ecx = eax
+48 c1 e8 20                                     | rax >>= 32
+81 e0 ff 00 00 00                               | eax &= 255
+41 89 c4                                        | r12d = eax
+01 cd                                           | ebp += ecx
+0f b6 bb 00 60 01 00                            | edi = u8[IMAGE + rbx]
+83 ff 0a 0f 85 41 00 00 00                      | if (edi == 10) {
+85 ed 0f 84 2f 00 00 00                         | if (ebp != 0) {
+bf 28 00 00 00 e8 a8 d2 ff ff                   | tab(edi = 40)
+bf 9e 37 02 00 be 01 00 00 00 e8 39 d1 ff ff    | say "{gold}"
+89 ef e8 b2 d1 ff ff                            | decimal(edi = ebp)
+bf a2 37 02 00 be 01 00 00 00 e8 23 d1 ff ff    | say "{ink}"
+bd 00 00 00 00                                  | ebp = 0
+bf 0a 00 00 00                                  | edi = 10
+e8 74 ea ff ff                                  | show_byte
+85 c0 0f 84 05 00 00 00 e9 08 00 00 00          | if (eax != 0) { break }
+83 c3 01 e9 50 ff ff ff                         | ebx += 1
+41 5d 41 5c 5d 5b c3                            | return
+cc cc cc cc cc cc cc cc
+
+# 0x13410 letter_of
+0f b6 bf 60 70 01 00 e8 e4 cf ff ff             | putc(edi = u8[LANE_NAME + rdi])
+c3                                              | return
+cc cc cc
+
+# 0x13420 right_side
+8b 04 25 1c 67 20 00                            | eax = u32[r_y]
+83 f8 03 0f 85 0d 00 00 00 8b 3c 25 24 67 20 00 e8 c4 d1 ff ff c3 | if (eax == 3) { hex2(edi = u32[r_k]) return }
+89 c7 e8 cc ff ff ff                            | letter_of(edi = eax)
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x13450 show_rule
+53                                              | keep rbx
+8b 1c 25 14 67 20 00                            | ebx = u32[r_kind]
+bf a2 37 02 00 be 01 00 00 00 e8 99 d0 ff ff    | say "{ink}"
+83 fb 08 0f 85 1d 00 00 00                      | if (ebx == BANK) {
+bf b6 39 02 00 be 0c 00 00 00 e8 81 d0 ff ff    | say "Z = bank of "
+8b 3c 25 24 67 20 00 e8 f5 d0 ff ff             | decimal(edi = u32[r_k])
+5b c3                                           | return
+83 fb 09 0f 85 11 00 00 00 bf c2 39 02 00 be 0a 00 00 00 e8 5b d0 ff ff 5b c3 | if (ebx == WINDOW) { say "X = window" return }
+83 fb 0a 0f 85 11 00 00 00 bf cc 39 02 00 be 0c 00 00 00 e8 41 d0 ff ff 5b c3 | if (ebx == REPLACE) { say "Y = table[Y]" return }
+83 fb 07 0f 85 2c 00 00 00                      | if (ebx == EMIT) {
+bf d8 39 02 00 be 06 00 00 00 e8 27 d0 ff ff    | say "{gold}emit "
+8b 3c 25 18 67 20 00 e8 2b ff ff ff             | letter_of(edi = u32[r_x])
+bf a2 37 02 00 be 01 00 00 00 e8 0c d0 ff ff    | say "{ink}"
+5b c3                                           | return
+83 fb 06 0f 85 4c 00 00 00                      | if (ebx == SET) {
+8b 3c 25 20 67 20 00 e8 05 ff ff ff             | letter_of(edi = u32[r_z])
+bf de 39 02 00 be 03 00 00 00 e8 e6 cf ff ff    | say " = "
+8b 3c 25 18 67 20 00 e8 ea fe ff ff             | letter_of(edi = u32[r_x])
+8b 04 25 28 67 20 00                            | eax = u32[r_cc]
+69 c0 04 00 00 00                               | eax *= 4
+48 8d b8 70 70 01 00                            | rdi = &[COMPARISON + rax]
+be 04 00 00 00 e8 bc cf ff ff                   | print(esi = 4)
+e8 d7 fe ff ff                                  | right_side
+5b c3                                           | return
+8b 3c 25 18 67 20 00 e8 b9 fe ff ff             | letter_of(edi = u32[r_x])
+83 fb 05 0f 85 1d 00 00 00                      | if (ebx == NEG) {
+bf e1 39 02 00 be 04 00 00 00 e8 91 cf ff ff    | say " = -"
+8b 3c 25 18 67 20 00 e8 95 fe ff ff             | letter_of(edi = u32[r_x])
+5b c3                                           | return
+83 fb 01 0f 85 0f 00 00 00 bf de 39 02 00 be 03 00 00 00 e8 6b cf ff ff | if (ebx == COPY) { say " = " }
+83 fb 02 0f 85 0f 00 00 00 bf e5 39 02 00 be 04 00 00 00 e8 53 cf ff ff | if (ebx == AND) { say " &= " }
+83 fb 03 0f 85 0f 00 00 00 bf e9 39 02 00 be 04 00 00 00 e8 3b cf ff ff | if (ebx == OR) { say " |= " }
+83 fb 04 0f 85 0f 00 00 00 bf ed 39 02 00 be 04 00 00 00 e8 23 cf ff ff | if (ebx == XOR) { say " ^= " }
+e8 3e fe ff ff                                  | right_side
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x135f0 show_type
+0f b6 87 0c 67 20 00                            | eax = u8[lanes + rdi]
+85 c0 0f 85 10 00 00 00 bf f1 39 02 00 be 06 00 00 00 e8 f2 ce ff ff c3 | if (eax == 0) { say "{dim}-    " return }
+83 f8 01 0f 85 10 00 00 00 bf f7 39 02 00 be 06 00 00 00 e8 d9 ce ff ff c3 | if (eax == 1) { say "{ice}byte " return }
+bf fd 39 02 00 be 06 00 00 00 e8 c9 ce ff ff    | say "{leaf}bit  "
+c3                                              | return
+cc cc cc cc cc cc cc cc
+
+# 0x13640 digits_at
+53 41 54 41 55                                  | keep rbx r12 r13
+89 fb                                           | ebx = edi
+41 89 f5                                        | r13d = esi
+41 bc 00 00 00 00                               | r12d = 0
+45 39 ec 0f 83 82 00 00 00                      | while (r12d < r13d) {
+44 89 e0                                        | eax = r12d
+c1 e8 01                                        | eax >>= 1
+0f b6 84 03 00 65 20 00                         | eax = u8[draft + rbx + rax]
+41 f7 c4 01 00 00 00 0f 84 03 00 00 00 c1 e8 04 | if (r12d & 1) { eax >>= 4 }
+83 e0 0f                                        | eax &= 15
+85 c0 0f 85 14 00 00 00 bf 6d 37 02 00 be 01 00 00 00 e8 6f ce ff ff e9 0f 00 00 00 bf 9f 37 02 00 be 01 00 00 00 e8 5b ce ff ff | if (eax == 0) { say "{dim}" } else { say "{ice}" }
+44 89 e0                                        | eax = r12d
+c1 e8 01                                        | eax >>= 1
+0f b6 84 03 00 65 20 00                         | eax = u8[draft + rbx + rax]
+41 f7 c4 01 00 00 00 0f 84 03 00 00 00 c1 e8 04 | if (r12d & 1) { eax >>= 4 }
+83 e0 0f                                        | eax &= 15
+0f b6 b8 40 70 01 00 e8 2e cd ff ff             | putc(edi = u8[HEX + rax])
+41 83 c4 01 e9 75 ff ff ff                      | r12d += 1
+41 5d 41 5c 5b c3                               | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x136f0 constants
+53 41 54                                        | keep rbx r12
+89 fb                                           | ebx = edi
+8b 04 25 14 67 20 00                            | eax = u32[r_kind]
+83 f8 0a 0f 85 31 00 00 00                      | if (eax == REPLACE) {
+bf 03 3a 02 00 be 19 00 00 00 e8 ec cd ff ff    | say "{dim}         0 to 7 become  "
+83 c3 08                                        | ebx += 8
+89 df be 08 00 00 00 e8 1d ff ff ff             | digits_at(edi = ebx, esi = 8)
+bf a9 36 02 00 be 02 00 00 00 e8 ce cd ff ff    | say "{ink}\n"
+41 5c 5b c3                                     | return
+83 f8 09 0f 85 4c 00 00 00                      | if (eax == WINDOW) {
+bf 1c 3a 02 00 be 0f 00 00 00 e8 b2 cd ff ff    | say "{dim}         from "
+0f b6 bb 05 65 20 00 e8 a6 ce ff ff             | hex2(edi = u8[draft + rbx + 5])
+bf 2b 3a 02 00 be 18 00 00 00 e8 97 cd ff ff    | say ", four parts, by state  "
+83 c3 15                                        | ebx += 21
+89 df be 08 00 00 00 e8 c8 fe ff ff             | digits_at(edi = ebx, esi = 8)
+bf a9 36 02 00 be 02 00 00 00 e8 79 cd ff ff    | say "{ink}\n"
+41 5c 5b c3                                     | return
+83 f8 08 0f 84 04 00 00 00 41 5c 5b c3          | if (eax != BANK) { return }
+bf 43 3a 02 00 be 2a 00 00 00 e8 59 cd ff ff    | say "{dim}         by low digit   0123456789abcdef\n"
+44 8b 24 25 24 67 20 00                         | r12d = u32[r_k]
+83 c3 06                                        | ebx += 6
+45 85 e4 0f 84 67 00 00 00                      | while (r12d != 0) {
+81 fb ea 00 00 00 0f 86 05 00 00 00 e9 56 00 00 00 | if (ebx > 234) { break }
+bf 1c 3a 02 00 be 0f 00 00 00 e8 25 cd ff ff    | say "{dim}         from "
+0f b6 bb 03 65 20 00 e8 19 ce ff ff             | hex2(edi = u8[draft + rbx + 3])
+bf 6d 3a 02 00 be 08 00 00 00 e8 0a cd ff ff    | say "        "
+89 d8                                           | eax = ebx
+83 c0 06                                        | eax += 6
+89 c7 be 10 00 00 00 e8 39 fe ff ff             | digits_at(edi = eax, esi = 16)
+bf a9 36 02 00 be 02 00 00 00 e8 ea cc ff ff    | say "{ink}\n"
+83 c3 12                                        | ebx += 18
+41 83 ec 01 e9 90 ff ff ff                      | r12d -= 1
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x13830 explain
+53 41 54 41 55                                  | keep rbx r12 r13
+41 89 fc                                        | r12d = edi
+41 89 f5                                        | r13d = esi
+e8 00 d9 ff ff                                  | frame
+85 c0 0f 84 06 00 00 00 41 5d 41 5c 5b c3       | if (eax != 0) { return }
+e8 ad d8 ff ff                                  | fresh_types
+bb 17 00 00 00                                  | ebx = 23
+45 85 e4 0f 84 eb 00 00 00                      | while (r12d != 0) {
+8b 04 25 04 67 20 00                            | eax = u32[body_end]
+39 c3 0f 82 05 00 00 00 e9 d7 00 00 00          | if (ebx >= eax) { break }
+89 df e8 34 d3 ff ff                            | rule_at(edi = ebx)
+85 c0 0f 85 05 00 00 00 e9 c3 00 00 00          | if (eax == 0) { break }
+bf 75 3a 02 00 be 03 00 00 00 e8 68 cc ff ff    | say "{dim}  "
+89 df                                           | edi = ebx
+83 ef 17                                        | edi -= 23
+e8 5e cd ff ff                                  | hex2
+bf 07 00 00 00 e8 b4 cd ff ff                   | tab(edi = 7)
+e8 9f fb ff ff                                  | show_rule
+bf 19 00 00 00 e8 a5 cd ff ff                   | tab(edi = 25)
+8b 04 25 2c 67 20 00                            | eax = u32[r_size]
+01 c3                                           | ebx += eax
+e8 67 d6 ff ff                                  | type_step
+85 c0 0f 84 0a 00 00 00 e8 ca ca ff ff e9 71 00 00 00 | if (eax != 0) { newline break }
+bf 00 00 00 00 e8 0b fd ff ff                   | show_type(edi = 0)
+bf 01 00 00 00 e8 01 fd ff ff                   | show_type(edi = 1)
+bf 02 00 00 00 e8 f7 fc ff ff                   | show_type(edi = 2)
+bf a9 36 02 00 be 02 00 00 00 e8 f8 cb ff ff    | say "{ink}\n"
+45 85 ed 0f 84 21 00 00 00                      | if (r13d != 0) {
+8b 04 25 2c 67 20 00                            | eax = u32[r_size]
+89 df                                           | edi = ebx
+29 c7                                           | edi -= eax
+81 ff ea 00 00 00 0f 86 05 00 00 00 e9 1f 00 00 00 | if (edi > 234) { break }
+e8 be fd ff ff                                  | constants
+41 83 ec 01                                     | r12d -= 1
+81 fb ea 00 00 00 0f 86 05 00 00 00 e9 05 00 00 00 e9 0c ff ff ff | if (ebx > 234) { break }
+41 5d 41 5c 5b c3                               | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x13960 recall
+c1 e7 08                                        | edi <<= 8
+b9 00 00 00 00                                  | ecx = 0
+81 f9 00 01 00 00 0f 83 16 00 00 00             | while (ecx < 256) {
+0f b6 84 0f 00 00 11 00                         | eax = u8[NEST + rdi + rcx]
+88 81 00 65 20 00                               | u8[draft + rcx] = eax
+83 c1 01 e9 de ff ff ff                         | ecx += 1
+c3                                              | return
+cc cc cc cc cc
+
+# 0x13990 rules
+53                                              | keep rbx
+89 fb                                           | ebx = edi
+e8 c8 ff ff ff                                  | recall
+0f b6 83 c0 1d 20 00                            | eax = u8[slot_size + rbx]
+81 f8 ea 00 00 00 0f 86 02 00 00 00 5b c3       | if (eax > 234) { return }
+89 04 25 00 67 20 00                            | u32[draft_size] = eax
+bf 78 3a 02 00 be 27 00 00 00 e8 3d cb ff ff    | say "{dim}  at   rule              X    Y    Z{ink}\n"
+bf 28 00 00 00 be 01 00 00 00 e8 5e fe ff ff    | explain(edi = 40, esi = 1)
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x139e0 lay_word
+83 3c 25 d8 7e 20 00 02 0f 83 10 00 00 00       | if (u32[args] < 2) {
+bf 9f 3a 02 00 be 3c 00 00 00 e8 03 cb ff ff    | say "{rose}  Lay a program for which policy?{dim} Try {gold}lay lines{dim} first.{ink}\n"
+c3                                              | return
+bf 40 0b 02 00 be 18 00 00 00 ba 01 00 00 00 e8 9e ea ff ff | find(rdi = POLICY_NAME, esi = POLICIES, edx = 1)
+83 f8 3f 0f 86 10 00 00 00                      | if (eax > 63) {
+bf db 3a 02 00 be 49 00 00 00 e8 d6 ca ff ff    | say "{rose}  No policy has that name.{dim} They are in the fourth column of programs.{ink}\n"
+c3                                              | return
+89 04 25 0c 84 20 00                            | u32[claim] = eax
+e8 59 03 00 00                                  | lay
+c3                                              | return
+cc cc cc cc cc cc cc cc
+
+# 0x13a40 wrap
+53                                              | keep rbx
+8b 1c 25 00 84 20 00                            | ebx = u32[body_size]
+bf 00 65 20 00                                  | rdi = draft
+b9 80 00 00 00                                  | ecx = 128
+b8 00 00 00 00                                  | eax = 0
+f3 ab                                           | fill32
+b9 00 00 00 00                                  | ecx = 0
+83 f9 17 0f 83 15 00 00 00                      | while (ecx < 23) {
+0f b6 81 40 7a 01 00                            | eax = u8[FRAME + rcx]
+88 81 00 65 20 00                               | u8[draft + rcx] = eax
+83 c1 01 e9 e2 ff ff ff                         | ecx += 1
+b9 00 00 00 00                                  | ecx = 0
+39 d9 0f 83 15 00 00 00                         | while (ecx < ebx) {
+0f b6 81 00 83 20 00                            | eax = u8[nest_body + rcx]
+88 81 17 65 20 00                               | u8[draft + rcx + 23] = eax
+83 c1 01 e9 e3 ff ff ff                         | ecx += 1
+b9 00 00 00 00                                  | ecx = 0
+83 f9 13 0f 83 16 00 00 00                      | while (ecx < 19) {
+0f b6 81 57 7a 01 00                            | eax = u8[FRAME + rcx + 23]
+88 84 0b 17 65 20 00                            | u8[draft + rbx + rcx + 23] = eax
+83 c1 01 e9 e1 ff ff ff                         | ecx += 1
+89 d8                                           | eax = ebx
+83 c0 0f                                        | eax += 15
+89 04 25 0f 65 20 00                            | u32[draft + 15] = eax
+f7 d8                                           | neg eax
+89 83 1e 65 20 00                               | u32[draft + rbx + 30] = eax
+89 d8                                           | eax = ebx
+83 c0 2a                                        | eax += 42
+89 04 25 00 67 20 00                            | u32[draft_size] = eax
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x13af0 shortest
+b8 ff 00 00 00                                  | eax = 255
+b9 00 00 00 00                                  | ecx = 0
+83 f9 40 0f 83 3e 00 00 00                      | while (ecx < 64) {
+80 b9 80 1d 20 00 00 0f 84 29 00 00 00          | if (u8[slot_ready + rcx] != 0) {
+0f b6 91 40 1d 20 00                            | edx = u8[slot_policy + rcx]
+44 8b 04 25 0c 84 20 00                         | r8d = u32[claim]
+44 39 c2 0f 85 11 00 00 00                      | if (edx == r8d) {
+0f b6 91 c0 1d 20 00                            | edx = u8[slot_size + rcx]
+39 c2 0f 83 02 00 00 00 89 d0                   | if (edx < eax) { eax = edx }
+83 c1 01 e9 b9 ff ff ff                         | ecx += 1
+83 f8 2a 0f 82 0c 00 00 00 81 f8 ff 00 00 00 0f 85 06 00 00 00 b8 00 00 00 00 c3 | if (eax < 42 || eax == 255) { eax = 0 return }
+83 e8 2a                                        | eax -= 42
+c3                                              | return
+
+# 0x13b60 say_reason
+8b 04 bd 10 15 02 00                            | eax = u32[REASON + rdi*4]
+0f b6 b7 40 15 02 00                            | esi = u8[REASON_SIZE + rdi]
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+e8 86 c9 ff ff                                  | print
+c3                                              | return
+cc cc cc cc cc
+
+# 0x13b80 draw_lay
+53 41 54                                        | keep rbx r12
+e8 08 cb ff ff                                  | clear
+bf 24 3b 02 00 be 19 00 00 00 e8 69 c9 ff ff    | say "{gold}  laying a program for {ice}"
+8b 3c 25 0c 84 20 00 e8 fd ec ff ff             | policy_words(edi = u32[claim])
+e8 48 ff ff ff                                  | shortest
+85 c0 0f 84 27 00 00 00                         | if (eax != 0) {
+89 c3                                           | ebx = eax
+bf 3d 3b 02 00 be 1d 00 00 00 e8 3f c9 ff ff    | say "{dim}  The shortest one here has "
+89 df e8 b8 c9 ff ff                            | decimal(edi = ebx)
+bf 5a 3b 02 00 be 08 00 00 00 e8 29 c9 ff ff    | say " bytes.\n"
+bf 62 3b 02 00 be 46 00 00 00 e8 1a c9 ff ff    | say "{dim}  Type hex. Backspace takes a byte back. Enter hatches. Esc leaves.\n\n"
+bb 00 00 00 00                                  | ebx = 0
+44 8b 24 25 08 67 20 00                         | r12d = u32[slip]
+8b 04 25 00 84 20 00                            | forever { eax = u32[body_size]
+39 c3 0f 86 05 00 00 00 e9 cc 00 00 00          | if (ebx > eax) { break }
+89 d8                                           | eax = ebx
+83 e0 0f                                        | eax &= 15
+85 c0 0f 85 0f 00 00 00 bf a8 3b 02 00 be 04 00 00 00 e8 dd c8 ff ff | if (eax == 0) { say "\n   " }
+8b 04 25 00 84 20 00                            | eax = u32[body_size]
+39 c3 0f 85 3f 00 00 00                         | if (ebx == eax) {
+bf 9e 37 02 00 be 01 00 00 00 e8 bf c8 ff ff    | say "{gold}"
+8b 04 25 04 84 20 00                            | eax = u32[half]
+83 f8 10 0f 83 11 00 00 00 0f b6 b8 40 70 01 00 e8 a3 c7 ff ff e9 0a 00 00 00 bf 5f 00 00 00 e8 94 c7 ff ff | if (eax < 16) { putc(edi = u8[HEX + rax]) } else { putc(edi = '_') }
+e9 62 00 00 00                                  | break
+89 d8                                           | eax = ebx
+83 c0 17                                        | eax += 23
+83 3c 25 08 84 20 00 00 0f 84 1d 00 00 00 44 39 e0 0f 82 14 00 00 00 bf ac 3b 02 00 be 01 00 00 00 e8 64 c8 ff ff e9 0f 00 00 00 bf a2 37 02 00 be 01 00 00 00 e8 50 c8 ff ff | if (u32[verdict] != 0 && eax >= r12d) { say "{rose}" } else { say "{ink}" }
+0f b6 bb 00 83 20 00 e8 44 c9 ff ff             | hex2(edi = u8[nest_body + rbx])
+bf ad 3b 02 00 be 01 00 00 00 e8 35 c8 ff ff    | say " "
+83 c3 01 e9 20 ff ff ff                         | ebx += 1
+bf ae 3b 02 00 be 04 00 00 00 e8 1e c8 ff ff    | say "\n\n  "
+8b 04 25 08 84 20 00                            | eax = u32[verdict]
+85 c0 0f 85 14 00 00 00 bf b2 3b 02 00 be 3b 00 00 00 e8 00 c8 ff ff e9 1b 00 00 00 | if (eax == 0) { say "{leaf}\x1d well typed. It cannot leave its input, and it will stop." } else {
+bf ed 3b 02 00 be 03 00 00 00 e8 ec c7 ff ff    | say "{rose}\x1e "
+8b 3c 25 08 84 20 00 e8 40 fe ff ff             | say_reason(edi = u32[verdict])
+bf f0 3b 02 00 be 2a 00 00 00 e8 d1 c7 ff ff    | say "{ink}\n\n{dim}  at   rule              X    Y    Z{ink}\n"
+bf 14 00 00 00 be 00 00 00 00 e8 f2 fa ff ff    | explain(edi = 20, esi = 0)
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x13d50 look_again
+e8 eb fc ff ff                                  | wrap
+e8 e6 d4 ff ff                                  | receive_draft
+89 04 25 08 84 20 00                            | u32[verdict] = eax
+83 3c 25 00 84 20 00 06 0f 83 14 00 00 00 83 f8 01 0f 85 0b 00 00 00 c7 04 25 08 67 20 00 17 00 00 00 | if (u32[body_size] < 6 && eax == 1) { u32[slip] = 23 }
+e8 f8 fd ff ff                                  | draw_lay
+c3                                              | return
+cc cc cc cc cc cc cc
+
+# 0x13d90 lay
+53                                              | keep rbx
+c7 04 25 00 84 20 00 00 00 00 00                | u32[body_size] = 0
+c7 04 25 04 84 20 00 10 00 00 00                | u32[half] = 16
+e8 a4 ff ff ff                                  | look_again
+e8 6f de ff ff                                  | forever { wait_key
+89 c3                                           | ebx = eax
+83 fb 1b 0f 85 05 00 00 00 e9 05 01 00 00       | if (ebx == 27) { break }
+83 fb 0a 0f 85 1d 00 00 00                      | if (ebx == 10) {
+83 3c 25 08 84 20 00 00 0f 85 0a 00 00 00       | if (u32[verdict] == 0) {
+e8 03 01 00 00                                  | hatch
+e9 e4 00 00 00                                  | break
+e9 c5 ff ff ff                                  | continue
+83 fb 08 0f 85 41 00 00 00                      | if (ebx == 8) {
+83 3c 25 04 84 20 00 10 0f 83 10 00 00 00       | if (u32[half] < 16) {
+c7 04 25 04 84 20 00 10 00 00 00 e9 19 00 00 00 | u32[half] = 16
+8b 04 25 00 84 20 00                            | eax = u32[body_size]
+85 c0 0f 84 0a 00 00 00 83 e8 01 89 04 25 00 84 20 00 | if (eax != 0) { eax -= 1 u32[body_size] = eax }
+e8 24 ff ff ff                                  | look_again
+e9 7b ff ff ff                                  | continue
+83 fb 30 0f 82 11 00 00 00 83 fb 39 0f 87 08 00 00 00 83 eb 30 e9 1d 00 00 00 | if (ebx >= '0' && ebx <= '9') { ebx -= '0' } else {
+83 cb 20                                        | ebx |= 32
+83 fb 61 0f 82 09 00 00 00 83 fb 66 0f 86 05 00 00 00 e9 47 ff ff ff | if (ebx < 'a' || ebx > 'f') { continue }
+83 eb 57                                        | ebx -= 'a' - 10
+8b 04 25 04 84 20 00                            | eax = u32[half]
+83 f8 0f 0f 86 11 00 00 00                      | if (eax > 15) {
+89 1c 25 04 84 20 00                            | u32[half] = ebx
+e8 fc fc ff ff                                  | draw_lay
+e9 23 ff ff ff                                  | continue
+c1 e0 04                                        | eax <<= 4
+09 d8                                           | eax |= ebx
+c7 04 25 04 84 20 00 10 00 00 00                | u32[half] = 16
+8b 0c 25 00 84 20 00                            | ecx = u32[body_size]
+81 f9 c0 00 00 00 0f 83 10 00 00 00             | if (ecx < 192) {
+88 81 00 83 20 00                               | u8[nest_body + rcx] = eax
+83 c1 01                                        | ecx += 1
+89 0c 25 00 84 20 00                            | u32[body_size] = ecx
+e8 8f fe ff ff e9 e6 fe ff ff                   | look_again
+83 fb 1b 0f 85 05 00 00 00 e8 bc c7 ff ff       | if (ebx == 27) { clear }
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x13ee0 hatch
+53 41 54                                        | keep rbx r12
+bf 1a 3c 02 00 be 01 00 00 00 e8 0e c6 ff ff    | say "\n"
+8b 1c 25 10 84 20 00                            | ebx = u32[clutch]
+83 fb 10 0f 82 13 00 00 00 bf 1b 3c 02 00 be 31 00 00 00 e8 ef c5 ff ff 41 5c 5b c3 | if (ebx >= 16) { say "{rose}  Sixteen were laid already. There is no room.{ink}\n" return }
+83 c3 30                                        | ebx += OWN
+89 df e8 d1 d3 ff ff                            | install(edi = ebx)
+85 c0 0f 84 2d 00 00 00                         | if (eax != 0) {
+41 89 c4                                        | r12d = eax
+bf 4c 3c 02 00 be 0c 00 00 00 e8 c7 c5 ff ff    | say "{rose}  Refused. "
+44 89 e7 e8 1f fc ff ff                         | say_reason(edi = r12d)
+bf a9 36 02 00 be 02 00 00 00 e8 b0 c5 ff ff    | say "{ink}\n"
+41 5c 5b c3                                     | return
+8b 04 25 0c 84 20 00                            | eax = u32[claim]
+88 83 40 1d 20 00                               | u8[slot_policy + rbx] = eax
+89 df 89 c6 e8 c6 d4 ff ff                      | agree(edi = ebx, esi = eax)
+85 c0 0f 84 97 00 00 00                         | if (eax != 0) {
+41 89 c4                                        | r12d = eax
+bf 58 3c 02 00 be 39 00 00 00 e8 7c c5 ff ff    | say "{rose}  It runs safely, but it does not follow the policy.\n{dim}  "
+41 83 fc 01 0f 85 45 00 00 00                   | if (r12d == 1) {
+bf 91 3c 02 00 be 0a 00 00 00 e8 63 c5 ff ff    | say "In state {ice}"
+8b 3c 25 80 78 20 00 e8 d7 c5 ff ff             | decimal(edi = u32[bad_state])
+bf 9b 3c 02 00 be 0d 00 00 00 e8 48 c5 ff ff    | say "{dim}, the byte {ice}"
+8b 3c 25 84 78 20 00 e8 3c c6 ff ff             | hex2(edi = u32[bad_byte])
+bf a8 3c 02 00 be 1d 00 00 00 e8 2d c5 ff ff    | say "{dim} gives a different answer.{ink}\n"
+41 83 fc 02 0f 85 0f 00 00 00 bf c5 3c 02 00 be 29 00 00 00 e8 14 c5 ff ff | if (r12d == 2) { say "Two states ended up with the same byte.{ink}\n" }
+41 83 fc 03 0f 85 0f 00 00 00 bf ee 3c 02 00 be 22 00 00 00 e8 fb c4 ff ff | if (r12d == 3) { say "Some state can never be reached.{ink}\n" }
+41 5c 5b c3                                     | return
+44 8b 24 25 0c 84 20 00                         | r12d = u32[claim]
+41 83 fc 18 0f 82 04 00 00 00 41 5c 5b c3       | if (r12d >= POLICIES) { return }
+45 69 e4 0c 00 00 00                            | r12d *= 12
+89 da                                           | edx = ebx
+69 d2 0c 00 00 00                               | edx *= 12
+b9 00 00 00 00                                  | ecx = 0
+83 f9 0a 0f 83 25 00 00 00                      | while (ecx < 10) {
+41 0f b6 84 0c 40 0b 02 00                      | eax = u8[POLICY_NAME + r12 + rcx]
+85 c0 0f 85 05 00 00 00 e9 0f 00 00 00          | if (eax == 0) { break }
+88 84 0a 00 1e 20 00                            | u8[slot_name + rdx + rcx] = eax
+83 c1 01 e9 d2 ff ff ff                         | ecx += 1
+c6 84 0a 00 1e 20 00 2e                         | u8[slot_name + rdx + rcx] = '.'
+89 d8                                           | eax = ebx
+83 e8 30                                        | eax -= OWN
+89 c7                                           | edi = eax
+83 c0 61                                        | eax += 'a'
+88 84 0a 01 1e 20 00                            | u8[slot_name + rdx + rcx + 1] = eax
+83 c7 01                                        | edi += 1
+89 3c 25 10 84 20 00                            | u32[clutch] = edi
+c6 83 80 1d 20 00 02                            | u8[slot_ready + rbx] = 2
+bf 10 3d 02 00 be 43 00 00 00 e8 66 c4 ff ff    | say "{leaf}  It hatched.{ink} Checked in every state on every byte. Its name is {gold}"
+89 df e8 7f d5 ff ff                            | slot_letters(edi = ebx)
+bf 53 3d 02 00 be 03 00 00 00 e8 50 c4 ff ff    | say "{ink}.\n"
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x140c0 drive_ready
+ba f6 03 00 00                                  | edx = 0x3f6
+ec 0f b6 c0 ec 0f b6 c0 ec 0f b6 c0 ec 0f b6 c0 | in in in in
+ba f7 01 00 00                                  | edx = 0x1f7
+b9 e0 93 04 00                                  | ecx = 300000
+85 c9 0f 84 3f 00 00 00                         | while (ecx != 0) {
+ec 0f b6 c0                                     | in
+f7 c0 80 00 00 00 0f 85 27 00 00 00             | if (!(eax & 0x80)) {
+41 89 c0                                        | r8d = eax
+41 21 f8                                        | r8d &= edi
+41 39 f8 0f 85 18 00 00 00                      | if (r8d == edi) {
+f7 c0 21 00 00 00 0f 84 06 00 00 00 b8 00 00 00 00 c3 | if (eax & 0x21) { eax = 0 return }
+b8 01 00 00 00                                  | eax = 1
+c3                                              | return
+83 e9 01 e9 b9 ff ff ff                         | ecx -= 1
+b8 00 00 00 00                                  | eax = 0
+c3                                              | return
+cc cc cc cc
+
+# 0x14130 drive_ask
+ba f6 01 00 00 b8 e0 00 00 00 ee                | edx = 0x1f6   eax = 0xe0   out
+ba f6 03 00 00 ec 0f b6 c0 ec 0f b6 c0 ec 0f b6 c0 ec 0f b6 c0 | edx = 0x3f6   in in in in
+ba f2 01 00 00 b8 01 00 00 00 ee                | edx = 0x1f2   eax = 1      out
+ba f3 01 00 00 89 f8 ee                         | edx = 0x1f3   eax = edi    out
+ba f4 01 00 00 89 f8 c1 e8 08 ee                | edx = 0x1f4   eax = edi    eax >>= 8   out
+ba f5 01 00 00 b8 00 00 00 00 ee                | edx = 0x1f5   eax = 0      out
+ba f7 01 00 00 89 f0 ee                         | edx = 0x1f7   eax = esi    out
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x14190 read_sector
+53                                              | keep rbx
+89 fb                                           | ebx = edi
+bf 00 00 00 00 e8 23 ff ff ff                   | drive_ready(edi = 0)
+85 c0 0f 85 02 00 00 00 5b c3                   | if (eax == 0) { return }
+89 df be 20 00 00 00 e8 7d ff ff ff             | drive_ask(edi = ebx, esi = 0x20)
+bf 08 00 00 00 e8 03 ff ff ff                   | drive_ready(edi = 8)
+85 c0 0f 85 02 00 00 00 5b c3                   | if (eax == 0) { return }
+ba f0 01 00 00                                  | edx = 0x1f0
+bf 40 84 20 00                                  | rdi = sector
+b9 00 01 00 00                                  | ecx = 256
+66 f3 6d                                        | insw
+b8 01 00 00 00                                  | eax = 1
+5b c3                                           | return
+
+# 0x141e0 write_egg
+83 3c 25 e4 7e 20 00 00 0f 85 06 00 00 00 b8 00 00 00 00 c3 | if (u32[egg_safe] == 0) { eax = 0 return }
+bf 00 00 00 00 e8 c2 fe ff ff                   | drive_ready(edi = 0)
+85 c0 0f 85 01 00 00 00 c3                      | if (eax == 0) { return }
+bf f8 07 00 00 be 30 00 00 00 e8 1a ff ff ff    | drive_ask(edi = EGG_SECTOR, esi = 0x30)
+bf 08 00 00 00 e8 a0 fe ff ff                   | drive_ready(edi = 8)
+85 c0 0f 85 01 00 00 00 c3                      | if (eax == 0) { return }
+ba f0 01 00 00                                  | edx = 0x1f0
+be 00 7f 20 00                                  | rsi = egg
+b9 00 01 00 00                                  | ecx = 256
+66 f3 6f                                        | outsw
+bf 00 00 00 00 e8 7b fe ff ff                   | drive_ready(edi = 0)
+85 c0 0f 85 01 00 00 00 c3                      | if (eax == 0) { return }
+ba f7 01 00 00                                  | edx = 0x1f7
+b8 e7 00 00 00                                  | eax = 0xe7
+ee                                              | out
+bf 00 00 00 00 e8 5d fe ff ff                   | drive_ready(edi = 0)
+c3                                              | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x14270 find_egg
+bf 00 00 00 00 e8 16 ff ff ff                   | read_sector(edi = 0)
+85 c0 0f 85 01 00 00 00 c3                      | if (eax == 0) { return }
+48 8b 04 25 30 86 20 00                         | rax = u64[sector + 0x1f0]
+48 b9 48 55 44 44 4c 45 20 20                   | rcx = "HUDDLE  "
+48 39 c8 0f 84 01 00 00 00 c3                   | if (rax != rcx) { return }
+bf f8 07 00 00 e8 e7 fe ff ff                   | read_sector(edi = EGG_SECTOR)
+85 c0 0f 85 01 00 00 00 c3                      | if (eax == 0) { return }
+48 8b 04 25 40 84 20 00                         | rax = u64[sector]
+48 b9 4f 4e 45 20 45 47 47 20                   | rcx = "ONE EGG "
+48 39 c8 0f 84 01 00 00 00 c3                   | if (rax != rcx) { return }
+bf 00 7f 20 00                                  | rdi = egg
+be 40 84 20 00                                  | rsi = sector
+b9 00 02 00 00                                  | ecx = 512
+f3 a4                                           | copy8
+c7 04 25 e4 7e 20 00 01 00 00 00                | u32[egg_safe] = 1
+8b 04 25 0c 7f 20 00                            | eax = u32[egg + 12]
+81 f8 f0 00 00 00 0f 86 05 00 00 00 b8 00 00 00 00 | if (eax > LETTERS) { eax = 0 }
+89 04 25 e0 7e 20 00                            | u32[egg_size] = eax
+8b 04 25 08 7f 20 00                            | eax = u32[egg + 8]
+83 c0 01                                        | eax += 1
+89 04 25 08 7f 20 00                            | u32[egg + 8] = eax
+89 04 25 dc 7e 20 00                            | u32[winters] = eax
+e8 ba fe ff ff                                  | write_egg
+c3                                              | return
+cc cc cc cc cc cc cc cc cc
+
+# 0x14330 egg_text
+53                                              | keep rbx
+bb 00 00 00 00                                  | ebx = 0
+8b 04 25 e0 7e 20 00                            | forever { eax = u32[egg_size]
+39 c3 0f 82 05 00 00 00 e9 31 00 00 00          | if (ebx >= eax) { break }
+0f b6 bb 10 7f 20 00                            | edi = u8[egg + 16 + rbx]
+83 ff 0a 0f 85 14 00 00 00 bf 56 3d 02 00 be 05 00 00 00 e8 97 c1 ff ff e9 05 00 00 00 e8 8d c0 ff ff | if (edi == 10) { say "\n    " } else { putc }
+83 c3 01 e9 bb ff ff ff                         | ebx += 1
+5b c3                                           | return
+cc cc cc
+
+# 0x14380 show_egg
+83 3c 25 e4 7e 20 00 00 0f 85 10 00 00 00       | if (u32[egg_safe] == 0) {
+bf 5b 3d 02 00 be 3d 00 00 00 e8 63 c1 ff ff    | say "{dim}  There is no egg on this disk, so nothing here will last.{ink}\n"
+c3                                              | return
+83 3c 25 d8 7e 20 00 01 0f 86 4f 00 00 00       | if (u32[args] > 1) {
+bf 90 70 01 00 be 01 00 00 00 ba 01 00 00 00 e8 f0 e0 ff ff | find(rdi = FRESH, esi = 1, edx = 1)
+85 c0 0f 85 33 00 00 00                         | if (eax == 0) {
+c7 04 25 e0 7e 20 00 00 00 00 00                | u32[egg_size] = 0
+c7 04 25 0c 7f 20 00 00 00 00 00                | u32[egg + 12] = 0
+c6 04 25 00 80 20 00 00                         | u8[egg + 256] = 0
+e8 f5 fd ff ff                                  | write_egg
+bf 98 3d 02 00 be 1c 00 00 00 e8 06 c1 ff ff    | say "{dim}  The egg is empty again.{ink}\n"
+c3                                              | return
+bf b4 3d 02 00 be 0b 00 00 00 e8 f6 c0 ff ff    | say "{dim}  Winter {gold}"
+8b 3c 25 dc 7e 20 00 e8 6a c1 ff ff             | decimal(edi = u32[winters])
+bf bf 3d 02 00 be 12 00 00 00 e8 db c0 ff ff    | say "{dim}. The egg holds {ice}"
+8b 3c 25 e0 7e 20 00 e8 4f c1 ff ff             | decimal(edi = u32[egg_size])
+bf d1 3d 02 00 be 13 00 00 00 e8 c0 c0 ff ff    | say "{dim} of 240 letters.{ink}\n"
+83 3c 25 e0 7e 20 00 00 0f 84 23 00 00 00       | if (u32[egg_size] != 0) {
+bf e4 3d 02 00 be 04 00 00 00 e8 a3 c0 ff ff    | say "    "
+e8 ce fe ff ff                                  | egg_text
+bf 1a 3c 02 00 be 01 00 00 00 e8 8f c0 ff ff    | say "\n"
+80 3c 25 00 80 20 00 00 0f 84 3f 00 00 00       | if (u8[egg + 256] != 0) {
+bf e8 3d 02 00 be 17 00 00 00 e8 72 c0 ff ff    | say "{dim}  Also a program for {ice}"
+e8 2d 00 00 00                                  | egg_policy
+bf ff 3d 02 00 be 03 00 00 00 e8 5e c0 ff ff    | say "{dim}, "
+0f b6 3c 25 00 80 20 00 e8 d1 c0 ff ff          | decimal(edi = u8[egg + 256])
+bf 02 3e 02 00 be 24 00 00 00 e8 42 c0 ff ff    | say " bytes. It hatches at every start.{ink}\n"
+c3                                              | return
+cc
+
+# 0x144c0 egg_policy
+53                                              | keep rbx
+bb 00 00 00 00                                  | ebx = 0
+83 fb 0c 0f 83 2b 00 00 00                      | while (ebx < 12) {
+0f b6 bb 01 80 20 00                            | edi = u8[egg + 257 + rbx]
+83 ff 21 0f 82 09 00 00 00 83 ff 7e 0f 86 05 00 00 00 e9 0d 00 00 00 | if (edi < 33 || edi > 126) { break }
+e8 0e bf ff ff                                  | putc
+83 c3 01 e9 cc ff ff ff                         | ebx += 1
+5b c3                                           | return
+cc cc cc cc
+
+# 0x14500 brood
+53 41 54                                        | keep rbx r12
+89 fb                                           | ebx = edi
+83 3c 25 e4 7e 20 00 00 0f 85 13 00 00 00       | if (u32[egg_safe] == 0) {
+bf 5b 3d 02 00 be 3d 00 00 00 e8 de bf ff ff    | say "{dim}  There is no egg on this disk, so nothing here will last.{ink}\n"
+41 5c 5b c3                                     | return
+0f b6 83 c0 1d 20 00                            | eax = u8[slot_size + rbx]
+44 0f b6 a3 40 1d 20 00                         | r12d = u8[slot_policy + rbx]
+83 f8 30 0f 82 0a 00 00 00 41 83 fc 18 0f 82 04 00 00 00 41 5c 5b c3 | if (eax < 48 || r12d >= POLICIES) { return }
+83 e8 2a                                        | eax -= 42
+81 f8 c0 00 00 00 0f 86 04 00 00 00 41 5c 5b c3 | if (eax > 192) { return }
+88 04 25 00 80 20 00                            | u8[egg + 256] = eax
+c1 e3 08                                        | ebx <<= 8
+b9 00 00 00 00                                  | ecx = 0
+39 c1 0f 83 16 00 00 00                         | while (ecx < eax) {
+0f b6 94 0b 17 00 11 00                         | edx = u8[NEST + 23 + rbx + rcx]
+88 91 10 80 20 00                               | u8[egg + 272 + rcx] = edx
+83 c1 01 e9 e2 ff ff ff                         | ecx += 1
+45 69 e4 0c 00 00 00                            | r12d *= 12
+b9 00 00 00 00                                  | ecx = 0
+83 f9 0c 0f 83 17 00 00 00                      | while (ecx < 12) {
+41 0f b6 94 0c 40 0b 02 00                      | edx = u8[POLICY_NAME + r12 + rcx]
+88 91 01 80 20 00                               | u8[egg + 257 + rcx] = edx
+83 c1 01 e9 e0 ff ff ff                         | ecx += 1
+e8 23 fc ff ff                                  | write_egg
+85 c0 0f 85 13 00 00 00 bf 26 3e 02 00 be 1e 00 00 00 e8 2c bf ff ff 41 5c 5b c3 | if (eax == 0) { say "{rose}  The disk did not take it.{ink}\n" return }
+bf 44 3e 02 00 be 48 00 00 00 e8 19 bf ff ff    | say "{dim}  It is warm. It will hatch at the next start, after the same checks.{ink}\n"
+41 5c 5b c3                                     | return
+cc cc cc cc cc
+
+# 0x145f0 hatch_egg
+53                                              | keep rbx
+0f b6 1c 25 00 80 20 00                         | ebx = u8[egg + 256]
+85 db 0f 84 0c 00 00 00 81 fb c0 00 00 00 0f 86 02 00 00 00 5b c3 | if (ebx == 0 || ebx > 192) { return }
+b9 00 00 00 00                                  | ecx = 0
+39 d9 0f 83 15 00 00 00                         | while (ecx < ebx) {
+0f b6 81 10 80 20 00                            | eax = u8[egg + 272 + rcx]
+88 81 00 83 20 00                               | u8[nest_body + rcx] = eax
+83 c1 01 e9 e3 ff ff ff                         | ecx += 1
+89 1c 25 00 84 20 00                            | u32[body_size] = ebx
+41 b8 00 00 00 00                               | r8d = 0
+41 83 f8 18 0f 83 72 00 00 00                   | while (r8d < POLICIES) {
+45 89 c1                                        | r9d = r8d
+45 69 c9 0c 00 00 00                            | r9d *= 12
+b9 00 00 00 00                                  | ecx = 0
+83 f9 0c 0f 83 25 00 00 00                      | while (ecx < 12) {
+41 0f b6 84 09 40 0b 02 00                      | eax = u8[POLICY_NAME + r9 + rcx]
+0f b6 91 01 80 20 00                            | edx = u8[egg + 257 + rcx]
+39 d0 0f 84 05 00 00 00 e9 08 00 00 00          | if (eax != edx) { break }
+83 c1 01 e9 d2 ff ff ff                         | ecx += 1
+83 f9 0c 0f 85 23 00 00 00                      | if (ecx == 12) {
+44 89 04 25 0c 84 20 00                         | u32[claim] = r8d
+bf 8c 3e 02 00 be 1c 00 00 00 e8 5b be ff ff    | say "\n  A program was in the egg."
+e8 96 f3 ff ff                                  | wrap
+e8 31 f8 ff ff                                  | hatch
+5b c3                                           | return
+41 83 c0 01 e9 84 ff ff ff                      | r8d += 1
+5b c3                                           | return
+cc cc cc cc
+
+# 0x146c0 keep_word
+53 41 54                                        | keep rbx r12
+83 3c 25 d8 7e 20 00 02 0f 83 13 00 00 00       | if (u32[args] < 2) {
+bf a8 3e 02 00 be 3f 00 00 00 e8 20 be ff ff    | say "{dim}  Keep what? {gold}keep the door is open{dim} puts a line in the egg.{ink}\n"
+41 5c 5b c3                                     | return
+83 3c 25 e4 7e 20 00 00 0f 85 13 00 00 00       | if (u32[egg_safe] == 0) {
+bf 5b 3d 02 00 be 3d 00 00 00 e8 ff bd ff ff    | say "{dim}  There is no egg on this disk, so nothing here will last.{ink}\n"
+41 5c 5b c3                                     | return
+0f b6 1c 25 d1 7e 20 00                         | ebx = u8[arg_at + 1]
+44 8b 24 25 e0 7e 20 00                         | r12d = u32[egg_size]
+8b 04 25 80 7a 20 00                            | eax = u32[line_size]
+29 d8                                           | eax -= ebx
+44 01 e0                                        | eax += r12d
+81 f8 ee 00 00 00 0f 86 13 00 00 00 bf e7 3e 02 00 be 36 00 00 00 e8 c4 bd ff ff 41 5c 5b c3 | if (eax > MOST) { say "{rose}  The egg is full.{dim} Use {gold}egg fresh{dim} to start again.{ink}\n" return }
+45 85 e4 0f 84 0d 00 00 00                      | if (r12d != 0) {
+41 c6 84 24 10 7f 20 00 0a                      | u8[egg + 16 + r12] = 10
+41 83 c4 01                                     | r12d += 1
+8b 04 25 80 7a 20 00                            | forever { eax = u32[line_size]
+39 c3 0f 83 0d 00 00 00 41 81 fc f0 00 00 00 0f 82 05 00 00 00 e9 1b 00 00 00 | if (ebx >= eax || r12d >= LETTERS) { break }
+0f b6 83 80 79 20 00                            | eax = u8[line + rbx]
+41 88 84 24 10 7f 20 00                         | u8[egg + 16 + r12] = eax
+83 c3 01                                        | ebx += 1
+41 83 c4 01 e9 c4 ff ff ff                      | r12d += 1
+41 81 fc f0 00 00 00 0f 86 06 00 00 00 41 bc f0 00 00 00 | if (r12d > LETTERS) { r12d = LETTERS }
+44 89 24 25 e0 7e 20 00                         | u32[egg_size] = r12d
+44 89 24 25 0c 7f 20 00                         | u32[egg + 12] = r12d
+e8 26 fa ff ff                                  | write_egg
+85 c0 0f 85 13 00 00 00 bf 26 3e 02 00 be 1e 00 00 00 e8 2f bd ff ff 41 5c 5b c3 | if (eax == 0) { say "{rose}  The disk did not take it.{ink}\n" return }
+bf 1d 3f 02 00 be 27 00 00 00 e8 1c bd ff ff    | say "{dim}  Kept. It will be here next winter.{ink}\n"
+41 5c 5b c3                                     | return
+cc cc cc cc cc cc cc cc
+
+# 0x147f0 speaker
+85 ff 0f 85 11 00 00 00                         | if (edi == 0) {
+ba 61 00 00 00 ec 0f b6 c0 81 e0 fc 00 00 00 ee | edx = 0x61   in   eax &= 0xfc   out
+c3                                              | return
+ba 43 00 00 00 b8 b6 00 00 00 ee                | edx = 0x43   eax = 0xb6   out
+ba 42 00 00 00 89 f8 ee                         | edx = 0x42   eax = edi    out
+89 f8 c1 e8 08 ee                               | eax = edi    eax >>= 8    out
+ba 61 00 00 00 ec 0f b6 c0 83 c8 03 ee          | edx = 0x61   in   eax |= 3   out
+c3                                              | return
+
+# 0x14830 sing
+53 55 41 54                                     | keep rbx rbp r12
+bf 44 3f 02 00 be 1b 00 00 00 e8 bd bc ff ff    | say "{dim}  A call, in two voices.{ink}\n"
+bb 00 00 00 00                                  | ebx = 0
+83 fb 0c 0f 83 44 00 00 00                      | while (ebx < NOTES) {
+0f b6 ab a0 7a 01 00                            | ebp = u8[NOTE_TIME + rbx]
+85 ed 0f 84 2d 00 00 00                         | while (ebp != 0) {
+89 e8                                           | eax = ebp
+83 e0 01                                        | eax &= 1
+41 89 d8                                        | r8d = ebx
+45 69 c0 02 00 00 00                            | r8d *= 2
+41 01 c0                                        | r8d += eax
+42 0f b7 3c 45 70 7a 01 00 e8 70 ff ff ff       | speaker(edi = u16[NOTE + r8*2])
+e8 eb d2 ff ff                                  | idle
+83 ed 01 e9 cb ff ff ff                         | ebp -= 1
+83 c3 01 e9 b3 ff ff ff                         | ebx += 1
+bf 00 00 00 00 e8 51 ff ff ff                   | speaker(edi = 0)
+41 5c 5d 5b c3                                  | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x148b0 land
+53                                              | keep rbx
+bb 00 00 00 00                                  | ebx = 0
+81 fb 60 01 00 00 0f 83 7c 00 00 00             | while (ebx < WIDE) {
+b8 96 00 00 00                                  | eax = SKYLINE
+0f b6 8b b0 7a 01 00                            | ecx = u8[RIDGE + rbx]
+29 c8                                           | eax -= ecx
+89 c1                                           | ecx = eax
+41 89 c1                                        | r9d = eax
+81 f9 f0 00 00 00 0f 83 55 00 00 00             | while (ecx < HIGH) {
+81 f9 96 00 00 00 0f 83 29 00 00 00             | if (ecx < SKYLINE) {
+b8 3a 22 15 00                                  | eax = 0x15223a
+89 ca                                           | edx = ecx
+44 29 ca                                        | edx -= r9d
+44 0f b6 83 b0 7a 01 00                         | r8d = u8[RIDGE + rbx]
+41 c1 e8 02                                     | r8d >>= 2
+44 39 c2 0f 83 05 00 00 00 b8 6a 48 33 00 e9 07 00 00 00 | if (edx < r8d) { eax = 0x33486a }
+8b 04 8d 18 7c 01 00                            | eax = u32[GROUND + rcx*4 - SKYLINE * 4]
+89 ca                                           | edx = ecx
+69 d2 60 01 00 00                               | edx *= WIDE
+01 da                                           | edx += ebx
+89 04 95 00 00 40 00                            | u32[SKY_AT + rdx*4] = eax
+83 c1 01 e9 9f ff ff ff                         | ecx += 1
+83 c3 01 e9 78 ff ff ff                         | ebx += 1
+5b c3                                           | return
+
+# 0x14940 sky
+53 55 41 54 41 55 41 56 41 57                   | keep rbx rbp r12 r13 r14 r15
+44 8b 3c 25 04 00 20 00                         | r15d = u32[ticks]
+41 c1 ef 03                                     | r15d >>= 3
+bb 00 00 00 00                                  | ebx = 0
+81 fb 60 01 00 00 0f 83 42 01 00 00             | while (ebx < WIDE) {
+89 d8                                           | eax = ebx
+44 01 f8                                        | eax += r15d
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 88 e0 7f 01 00                            | ecx = u8[WAVE + rax]
+c1 e9 02                                        | ecx >>= 2
+89 d8                                           | eax = ebx
+69 c0 03 00 00 00                               | eax *= 3
+44 29 f8                                        | eax -= r15d
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 90 e0 7f 01 00                            | edx = u8[WAVE + rax]
+c1 ea 04                                        | edx >>= 4
+41 89 cc                                        | r12d = ecx
+41 01 d4                                        | r12d += edx
+41 83 c4 2c                                     | r12d += 44
+89 d8                                           | eax = ebx
+69 c0 07 00 00 00                               | eax *= 7
+44 01 f8                                        | eax += r15d
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 88 e0 7f 01 00                            | ecx = u8[WAVE + rax]
+89 d8                                           | eax = ebx
+69 c0 02 00 00 00                               | eax *= 2
+44 29 f8 44 29 f8                               | eax -= r15d
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 90 e0 7f 01 00                            | edx = u8[WAVE + rax]
+01 d1                                           | ecx += edx
+c1 e9 05                                        | ecx >>= 5
+c1 e1 07                                        | ecx <<= 7
+41 89 cd                                        | r13d = ecx
+89 d8                                           | eax = ebx
+44 29 f8                                        | eax -= r15d
+83 c0 50                                        | eax += 80
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 88 e0 7f 01 00                            | ecx = u8[WAVE + rax]
+c1 e9 03                                        | ecx >>= 3
+41 89 ce                                        | r14d = ecx
+41 83 c6 1a                                     | r14d += 26
+89 d8                                           | eax = ebx
+69 c0 05 00 00 00                               | eax *= 5
+44 29 f8                                        | eax -= r15d
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 88 e0 7f 01 00                            | ecx = u8[WAVE + rax]
+c1 e9 04                                        | ecx >>= 4
+c1 e1 07                                        | ecx <<= 7
+89 cd                                           | ebp = ecx
+be 96 00 00 00                                  | esi = SKYLINE
+0f b6 83 b0 7a 01 00                            | eax = u8[RIDGE + rbx]
+29 c6                                           | esi -= eax
+b9 00 00 00 00                                  | ecx = 0
+39 f1 0f 83 68 00 00 00                         | while (ecx < esi) {
+8b 04 8d 10 7c 01 00                            | eax = u32[NIGHT + rcx*4]
+44 89 e2                                        | edx = r12d
+29 ca                                           | edx -= ecx
+81 fa 80 00 00 00 0f 83 11 00 00 00             | if (edx < 128) {
+45 89 e8                                        | r8d = r13d
+41 01 d0                                        | r8d += edx
+46 8b 04 85 e0 80 01 00                         | r8d = u32[CURTAIN + r8*4]
+44 01 c0                                        | eax += r8d
+44 89 f2                                        | edx = r14d
+29 ca                                           | edx -= ecx
+81 fa 80 00 00 00 0f 83 11 00 00 00             | if (edx < 128) {
+41 89 e8                                        | r8d = ebp
+41 01 d0                                        | r8d += edx
+46 8b 04 85 e0 a0 01 00                         | r8d = u32[VEIL + r8*4]
+44 01 c0                                        | eax += r8d
+41 89 c8                                        | r8d = ecx
+45 69 c0 60 01 00 00                            | r8d *= WIDE
+41 01 d8                                        | r8d += ebx
+42 89 04 85 00 00 40 00                         | u32[SKY_AT + r8*4] = eax
+83 c1 01 e9 90 ff ff ff                         | ecx += 1
+83 c3 01 e9 b2 fe ff ff                         | ebx += 1
+bb 00 00 00 00                                  | ebx = 0
+83 fb 46 0f 83 37 00 00 00                      | while (ebx < STARS) {
+89 d8                                           | eax = ebx
+69 c0 1d 00 00 00                               | eax *= 29
+44 01 f8                                        | eax += r15d
+83 e0 3f                                        | eax &= 63
+8b 0c 9d e0 c0 01 00                            | ecx = u32[STAR_AT + rbx*4]
+ba f5 e9 df 00                                  | edx = 0xdfe9f5
+83 f8 06 0f 83 05 00 00 00 ba 98 7f 6c 00       | if (eax < 6) { edx = 0x6c7f98 }
+89 14 8d 00 00 40 00                            | u32[SKY_AT + rcx*4] = edx
+83 c3 01 e9 c0 ff ff ff                         | ebx += 1
+41 5f 41 5e 41 5d 41 5c 5d 5b c3                | return
+cc cc cc cc cc cc cc
+
+# 0x14b00 bird
+53 55 41 54                                     | keep rbx rbp r12
+69 ff 80 01 00 00                               | edi *= 384
+41 b9 00 00 00 00                               | r9d = 0
+41 83 f9 18 0f 83 74 00 00 00                   | while (r9d < 24) {
+41 ba 00 00 00 00                               | r10d = 0
+41 83 fa 10 0f 83 5b 00 00 00                   | while (r10d < 16) {
+44 89 c8                                        | eax = r9d
+c1 e0 04                                        | eax <<= 4
+44 01 d0                                        | eax += r10d
+01 f8                                           | eax += edi
+44 8b 1c 85 40 c3 01 00                         | r11d = u32[BIRDS + rax*4]
+45 85 db 0f 84 36 00 00 00                      | if (r11d != 0) {
+44 89 c8                                        | eax = r9d
+c1 e0 01                                        | eax <<= 1
+01 d0                                           | eax += edx
+69 c0 60 01 00 00                               | eax *= WIDE
+01 f0                                           | eax += esi
+44 01 d0 44 01 d0                               | eax += r10d
+44 89 1c 85 00 00 46 00                         | u32[SHOW_AT + rax*4] = r11d
+44 89 1c 85 04 00 46 00                         | u32[SHOW_AT + rax*4 + 4] = r11d
+44 89 1c 85 80 05 46 00                         | u32[SHOW_AT + rax*4 + WIDE * 4] = r11d
+44 89 1c 85 84 05 46 00                         | u32[SHOW_AT + rax*4 + WIDE * 4 + 4] = r11d
+41 83 c2 01 e9 9b ff ff ff                      | r10d += 1
+41 83 c1 01 e9 82 ff ff ff                      | r9d += 1
+41 5c 5d 5b c3                                  | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x14ba0 scene
+53 55 41 54 41 55                               | keep rbx rbp r12 r13
+e8 95 fd ff ff                                  | sky
+bf 00 00 46 00                                  | rdi = SHOW_AT
+be 00 00 40 00                                  | rsi = SKY_AT
+b9 00 4a 01 00                                  | ecx = WIDE * HIGH
+f3 a5                                           | copy32
+bb 00 00 00 00                                  | ebx = 0
+83 fb 0e 0f 83 a8 00 00 00                      | while (ebx < FLOCK) {
+8b 04 25 04 00 20 00                            | eax = u32[ticks]
+c1 e8 03                                        | eax >>= 3
+44 0f b7 24 5d 00 c3 01 00                      | r12d = u16[FLOCK_X + rbx*2]
+44 89 e1                                        | ecx = r12d
+c1 e9 03                                        | ecx >>= 3
+29 c8                                           | eax -= ecx
+81 e0 ff 00 00 00                               | eax &= 255
+0f b6 80 00 c2 01 00                            | eax = u8[SHUFFLE + rax]
+41 01 c4                                        | r12d += eax
+44 0f b6 ab 20 c3 01 00                         | r13d = u8[FLOCK_Y + rbx]
+bd 06 00 00 00                                  | ebp = 6
+bf 01 00 00 00                                  | edi = 1
+83 fb 07 0f 83 05 00 00 00 bf 04 00 00 00       | if (ebx < 7) { edi = 4 }
+0f b6 8b 30 c3 01 00                            | ecx = u8[FLOCK_JOB + rbx]
+83 f9 08 0f 83 37 00 00 00                      | if (ecx < 8) {
+0f b6 81 90 78 20 00                            | eax = u8[job_state + rcx]
+83 f8 01 0f 85 19 00 00 00                      | if (eax == 1) {
+bf 00 00 00 00                                  | edi = 0
+8b 04 25 50 79 20 00                            | eax = u32[turn]
+39 c8 0f 85 05 00 00 00 bd 00 00 00 00          | if (eax == ecx) { ebp = 0 }
+83 f8 02 0f 85 05 00 00 00 bf 02 00 00 00       | if (eax == 2) { edi = 2 }
+41 01 ed                                        | r13d += ebp
+44 89 e6 44 89 ea e8 96 fe ff ff                | bird(esi = r12d, edx = r13d)
+83 c3 01 e9 4f ff ff ff                         | ebx += 1
+bf 03 00 00 00 be 32 01 00 00 ba ba 00 00 00 e8 7a fe ff ff | bird(edi = 3, esi = 306, edx = 186)
+bb 00 00 00 00                                  | ebx = 0
+81 fb f0 00 00 00 0f 83 36 00 00 00             | while (ebx < HIGH) {
+89 d8                                           | eax = ebx
+83 c0 20                                        | eax += 32
+8b 0c 25 00 00 20 00                            | ecx = u32[pitch]
+48 0f af c1                                     | rax *= rcx
+48 8d b8 80 0a 00 40                            | rdi = &[SCREEN + rax + RIGHT * 4]
+89 d8                                           | eax = ebx
+69 c0 60 01 00 00                               | eax *= WIDE
+48 8d 34 85 00 00 46 00                         | rsi = &[SHOW_AT + rax*4]
+b9 60 01 00 00                                  | ecx = WIDE
+f3 a5                                           | copy32
+83 c3 01 e9 be ff ff ff                         | ebx += 1
+41 5d 41 5c 5d 5b c3                            | return
+cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x14ce0 top_bar
+53                                              | keep rbx
+bf 00 00 00 00 be 00 00 00 00 ba 00 04 00 00 b9 20 00 00 00 41 b8 2c 1c 12 00 e8 40 b6 ff ff | block(edi = 0, esi = 0, edx = 1024, ecx = 32, r8d = 0x121c2c)
+bf 10 00 00 00 be 08 00 00 00 ba f3 00 00 00 e8 fc ba ff ff | aim_at(edi = 16, esi = 8, edx = 0xf3)
+c7 04 25 14 1d 20 00 01 00 00 00                | u32[heavy] = 1
+bf 5f 3f 02 00 be 06 00 00 00 e8 d2 b7 ff ff    | say "HUDDLE"
+c7 04 25 14 1d 20 00 00 00 00 00                | u32[heavy] = 0
+c7 04 25 08 1d 20 00 f2 00 00 00                | u32[tone] = 0xf2
+bf 65 3f 02 00 be 21 00 00 00 e8 ad b7 ff ff    | say "   an operating system in Emperor"
+bf 40 03 00 00 be 08 00 00 00 ba f2 00 00 00 e8 a9 ba ff ff | aim_at(edi = 832, esi = 8, edx = 0xf2)
+83 3c 25 dc 7e 20 00 00 0f 84 1b 00 00 00       | if (u32[winters] != 0) {
+bf 86 3f 02 00 be 07 00 00 00 e8 7c b7 ff ff    | say "winter "
+8b 3c 25 dc 7e 20 00 e8 f0 b7 ff ff             | decimal(edi = u32[winters])
+bf b0 03 00 00 be 08 00 00 00 ba f1 00 00 00 e8 6c ba ff ff | aim_at(edi = 944, esi = 8, edx = 0xf1)
+bf 04 00 00 00 e8 72 b4 ff ff                   | wall(edi = 4)
+89 c7 e8 2b b8 ff ff                            | two(edi = eax)
+bf 3a 00 00 00 e8 41 b6 ff ff                   | putc(edi = ':')
+bf 02 00 00 00 e8 57 b4 ff ff                   | wall(edi = 2)
+89 c7 e8 10 b8 ff ff                            | two(edi = eax)
+bf 3a 00 00 00 e8 26 b6 ff ff                   | putc(edi = ':')
+bf 00 00 00 00 e8 3c b4 ff ff                   | wall(edi = 0)
+89 c7 e8 f5 b7 ff ff                            | two(edi = eax)
+e8 50 ba ff ff                                  | aim_home
+5b c3                                           | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x14e00 fill_to
+53                                              | keep rbx
+89 fb                                           | ebx = edi
+81 fb f0 03 00 00 0f 86 05 00 00 00 bb f0 03 00 00 | if (ebx > 1008) { ebx = 1008 }
+8b 04 25 1c 1d 20 00                            | forever { eax = u32[px]
+39 d8 0f 82 05 00 00 00 e9 0f 00 00 00          | if (eax >= ebx) { break }
+bf 20 00 00 00 e8 ce b5 ff ff e9 dd ff ff ff    | putc(edi = ' ')
+5b c3                                           | return
+cc cc cc cc cc cc cc
+
+# 0x14e40 panel
+53 41 54 41 55 41 56                            | keep rbx r12 r13 r14
+83 3c 25 60 79 20 00 00 0f 85 08 00 00 00 41 5e 41 5d 41 5c 5b c3 | if (u32[panel_due] == 0) { return }
+c7 04 25 60 79 20 00 00 00 00 00                | u32[panel_due] = 0
+bb 00 00 00 00                                  | ebx = 0
+41 be 00 00 00 00                               | r14d = 0
+83 fb 08 0f 83 a7 01 00 00                      | while (ebx < 8) {
+41 89 dc                                        | r12d = ebx
+45 69 e4 34 00 00 00                            | r12d *= 52
+41 81 c4 2c 01 00 00                            | r12d += 300
+80 bb 90 78 20 00 00 0f 84 81 01 00 00          | if (u8[job_state + rbx] != 0) {
+41 be 01 00 00 00                               | r14d = 1
+bf b0 02 00 00 44 89 e6 ba 03 00 00 00 e8 5e b9 ff ff | aim_at(edi = PANEL, esi = r12d, edx = 3)
+89 df                                           | edi = ebx
+83 c7 01                                        | edi += 1
+e8 c4 b6 ff ff                                  | decimal
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+bf ad 3b 02 00 be 01 00 00 00 e8 2a b6 ff ff    | say " "
+0f b6 bb 98 78 20 00 e8 3e c7 ff ff             | slot_letters(edi = u8[job_slot + rbx])
+bf 18 03 00 00 e8 14 ff ff ff                   | fill_to(edi = PANEL + 104)
+c7 04 25 08 1d 20 00 02 00 00 00                | u32[tone] = 2
+89 df e8 32 dc ff ff                            | job_file_name(edi = ebx)
+bf 88 03 00 00 e8 f8 fe ff ff                   | fill_to(edi = PANEL + 216)
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+8b 3c 9d d0 78 20 00 e8 61 b6 ff ff             | decimal(edi = u32[job_count + rbx*4])
+bf e0 03 00 00 e8 d7 fe ff ff                   | fill_to(edi = PANEL + 304)
+41 83 c4 12                                     | r12d += 18
+bf 88 03 00 00 44 89 e6 ba 02 00 00 00 e8 d1 b8 ff ff | aim_at(edi = PANEL + 216, esi = r12d, edx = 2)
+bf 8d 3f 02 00 be 05 00 00 00 e8 b2 b5 ff ff    | say "byte "
+c7 04 25 08 1d 20 00 05 00 00 00                | u32[tone] = 5
+0f b6 bb a8 78 20 00 e8 9b b6 ff ff             | hex2(edi = u8[job_seed + rbx])
+c7 04 25 08 1d 20 00 08 00 00 00                | u32[tone] = 8
+80 bb 90 78 20 00 02 0f 85 0f 00 00 00 bf 92 3f 02 00 be 05 00 00 00 e8 74 b5 ff ff | if (u8[job_state + rbx] == 2) { say " done" }
+bf e0 03 00 00 e8 6a fe ff ff                   | fill_to(edi = PANEL + 304)
+0f b6 83 a0 78 20 00                            | eax = u8[job_file + rbx]
+8b 0c 85 20 34 02 00                            | ecx = u32[FILE_SIZE + rax*4]
+8b 04 9d b0 78 20 00                            | eax = u32[job_at + rbx*4]
+69 c0 c8 00 00 00                               | eax *= 200
+ba 00 00 00 00                                  | edx = 0
+85 c9 0f 85 05 00 00 00 b9 01 00 00 00          | if (ecx == 0) { ecx = 1 }
+f7 f1                                           | div ecx
+81 f8 c8 00 00 00 0f 86 05 00 00 00 b8 c8 00 00 00 | if (eax > 200) { eax = 200 }
+41 89 c5                                        | r13d = eax
+41 83 c4 06                                     | r12d += 6
+bf b0 02 00 00 44 89 e6 44 89 ea b9 04 00 00 00 41 b8 4b b8 f3 00 e8 48 b3 ff ff | block(edi = PANEL, esi = r12d, edx = r13d, ecx = 4, r8d = 0xf3b84b)
+bf b0 02 00 00                                  | edi = PANEL
+44 01 ef                                        | edi += r13d
+ba c8 00 00 00                                  | edx = 200
+44 29 ea                                        | edx -= r13d
+44 89 e6 b9 04 00 00 00 41 b8 40 2a 1c 00 e8 25 b3 ff ff | block(esi = r12d, ecx = 4, r8d = 0x1c2a40)
+83 c3 01 e9 50 fe ff ff                         | ebx += 1
+e8 18 b8 ff ff                                  | aim_home
+45 85 f6 0f 85 28 00 00 00                      | if (r14d == 0) {
+bf b0 02 00 00 be 2c 01 00 00 ba 02 00 00 00 e8 cb b7 ff ff | aim_at(edi = PANEL, esi = 300, edx = 2)
+bf 97 3f 02 00 be 14 00 00 00 e8 ac b4 ff ff    | say "Everyone is resting."
+e8 e7 b7 ff ff                                  | aim_home
+41 5e 41 5d 41 5c 5b c3                         | return
+cc cc cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15070 start
+e8 db af ff ff                                  | hardware
+e8 66 b1 ff ff                                  | wire_up
+c7 04 25 08 1d 20 00 01 00 00 00                | u32[tone] = 1
+c7 04 25 54 79 20 00 40 00 00 00                | u32[quantum] = 64
+c7 04 25 58 79 20 00 01 00 00 00                | u32[pace] = 1
+e8 f0 b5 ff ff                                  | clear
+bf 00 00 00 00 be 00 00 00 00 ba 00 04 00 00 b9 00 03 00 00 41 b8 1d 11 0a 00 e8 81 b2 ff ff | block(edi = 0, esi = 0, edx = 1024, ecx = 768, r8d = 0x0a111d)
+bf ab 3f 02 00 be 17 00 00 00 e8 32 b4 ff ff    | say "\n{gold}  Huddle{ink} is awake.\n\n"
+bf c2 3f 02 00 be 1b 00 00 00 e8 23 b4 ff ff    | say "{dim}  Programs on this disk: {ink}"
+bf 1b 00 00 00 e8 99 b4 ff ff                   | decimal(edi = PROGRAMS)
+bf dd 3f 02 00 be 58 00 00 00 e8 0a b4 ff ff    | say "{dim}. Checking each one, then running it in\n  every state on every byte before I trust it.\n"
+e8 f5 b5 ff ff                                  | flush
+e8 70 c5 ff ff                                  | hatch_all
+89 c3                                           | ebx = eax
+bf 35 40 02 00 be 0c 00 00 00 e8 ef b3 ff ff    | say "  Hatched: {leaf}"
+89 df e8 68 b4 ff ff                            | decimal(edi = ebx)
+bf 41 40 02 00 be 03 00 00 00 e8 d9 b3 ff ff    | say "{dim}.\n"
+e8 44 f1 ff ff                                  | find_egg
+83 3c 25 e4 7e 20 00 00 0f 84 65 00 00 00       | if (u32[egg_safe] != 0) {
+bf 44 40 02 00 be 13 00 00 00 e8 b7 b3 ff ff    | say "\n  This is winter {gold}"
+8b 3c 25 dc 7e 20 00 e8 2b b4 ff ff             | decimal(edi = u32[winters])
+bf 57 40 02 00 be 02 00 00 00 e8 9c b3 ff ff    | say "{dim}."
+83 3c 25 e0 7e 20 00 00 0f 84 14 00 00 00       | if (u32[egg_size] != 0) {
+bf 59 40 02 00 be 13 00 00 00 e8 7f b3 ff ff    | say " In the egg:{snow}\n\n    "
+e8 aa f1 ff ff                                  | egg_text
+bf 6c 40 02 00 be 02 00 00 00 e8 6b b3 ff ff    | say "{dim}\n"
+e8 56 f4 ff ff e9 0f 00 00 00                   | hatch_egg
+bf 6e 40 02 00 be 3b 00 00 00 e8 52 b3 ff ff    | say "\n  I found no egg on this disk, so I will not write to it.\n"
+bf a9 40 02 00 be 42 00 00 00 e8 43 b3 ff ff    | say "{ink}\n  Type {gold}help{ink} to see what I can do, or {gold}about{ink} for the reason.\n\n"
+e8 ee f6 ff ff                                  | land
+c7 04 25 60 79 20 00 01 00 00 00                | u32[panel_due] = 1
+e8 ce f9 ff ff                                  | scene
+e8 69 fc ff ff                                  | panel
+e8 04 fb ff ff                                  | top_bar
+fb                                              | sti
+bf eb 40 02 00 be 04 00 00 00 e8 14 b3 ff ff    | forever { say "{gold}\x7f{ink} "
+e8 cf ca ff ff                                  | read_line
+e8 9a dc ff ff                                  | command
+c7 04 25 08 1d 20 00 01 00 00 00 e9 d7 ff ff ff | u32[tone] = 1
+cc cc cc cc cc cc cc cc cc cc
+
+# 0x15210 crack
+89 fb                                           | ebx = edi
+49 89 f4                                        | r12 = rsi
+49 89 d5                                        | r13 = rdx
+0f 20 d0                                        | fault_address
+49 89 c6                                        | r14 = rax
+e8 1d b6 ff ff                                  | aim_home
+c7 04 25 10 1d 20 00 00 00 00 00                | u32[cursor] = 0
+e8 5d b4 ff ff                                  | clear
+bf ef 40 02 00 be 1a 00 00 00 e8 be b2 ff ff    | say "{rose}\n\n  The ice cracked.\n\n{ink}  "
+8b 04 9d 80 19 02 00                            | eax = u32[FAULT_NOTE + rbx*4]
+48 8d b8 00 60 01 00                            | rdi = &[IMAGE + rax]
+0f b6 b3 00 1a 02 00 e8 a4 b2 ff ff             | print(esi = u8[FAULT_NOTE_SIZE + rbx])
+bf 09 41 02 00 be 0e 00 00 00 e8 95 b2 ff ff    | say "\n\n{dim}  at      {ice}"
+4c 89 e7                                        | rdi = r12
+48 c1 ef 20                                     | rdi >>= 32
+e8 b9 b3 ff ff                                  | hex8
+44 89 e7                                        | edi = r12d
+e8 b1 b3 ff ff                                  | hex8
+bf 17 41 02 00 be 0d 00 00 00 e8 72 b2 ff ff    | say "\n{dim}  code    {ice}"
+4c 89 ef                                        | rdi = r13
+48 c1 ef 20                                     | rdi >>= 32
+e8 96 b3 ff ff                                  | hex8
+44 89 ef                                        | edi = r13d
+e8 8e b3 ff ff                                  | hex8
+bf 24 41 02 00 be 0d 00 00 00 e8 4f b2 ff ff    | say "\n{dim}  address {ice}"
+4c 89 f7                                        | rdi = r14
+48 c1 ef 20                                     | rdi >>= 32
+e8 73 b3 ff ff                                  | hex8
+44 89 f7                                        | edi = r14d
+e8 6b b3 ff ff                                  | hex8
+bf 31 41 02 00 be 46 00 00 00 e8 2c b2 ff ff    | say "\n\n{dim}  A checked kernel should not get here. Please keep these numbers.\n"
+e8 17 b4 ff ff                                  | flush
+f4 e9 fa ff ff ff                               | forever { hlt }
+cc
+
+# 0x152e0 fault_0
+bf 00 00 00 00                                  | edi = 0
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 1d ff ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15300 fault_1
+bf 01 00 00 00                                  | edi = 1
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 fd fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15320 fault_2
+bf 02 00 00 00                                  | edi = 2
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 dd fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15340 fault_3
+bf 03 00 00 00                                  | edi = 3
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 bd fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15360 fault_4
+bf 04 00 00 00                                  | edi = 4
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 9d fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15380 fault_5
+bf 05 00 00 00                                  | edi = 5
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 7d fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x153a0 fault_6
+bf 06 00 00 00                                  | edi = 6
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 5d fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x153c0 fault_7
+bf 07 00 00 00                                  | edi = 7
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 3d fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x153e0 fault_8
+bf 08 00 00 00                                  | edi = 8
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 1d fe ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15400 fault_9
+bf 09 00 00 00                                  | edi = 9
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 fd fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15420 fault_10
+bf 0a 00 00 00                                  | edi = 10
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 dd fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15440 fault_11
+bf 0b 00 00 00                                  | edi = 11
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 bd fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15460 fault_12
+bf 0c 00 00 00                                  | edi = 12
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 9d fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15480 fault_13
+bf 0d 00 00 00                                  | edi = 13
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 7d fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x154a0 fault_14
+bf 0e 00 00 00                                  | edi = 14
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 5d fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x154c0 fault_15
+bf 0f 00 00 00                                  | edi = 15
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 3d fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x154e0 fault_16
+bf 10 00 00 00                                  | edi = 16
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 1d fd ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15500 fault_17
+bf 11 00 00 00                                  | edi = 17
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 fd fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15520 fault_18
+bf 12 00 00 00                                  | edi = 18
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 dd fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15540 fault_19
+bf 13 00 00 00                                  | edi = 19
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 bd fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15560 fault_20
+bf 14 00 00 00                                  | edi = 20
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 9d fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15580 fault_21
+bf 15 00 00 00                                  | edi = 21
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 7d fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x155a0 fault_22
+bf 16 00 00 00                                  | edi = 22
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 5d fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x155c0 fault_23
+bf 17 00 00 00                                  | edi = 23
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 3d fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x155e0 fault_24
+bf 18 00 00 00                                  | edi = 24
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 1d fc ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15600 fault_25
+bf 19 00 00 00                                  | edi = 25
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 fd fb ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15620 fault_26
+bf 1a 00 00 00                                  | edi = 26
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 dd fb ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15640 fault_27
+bf 1b 00 00 00                                  | edi = 27
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 bd fb ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15660 fault_28
+bf 1c 00 00 00                                  | edi = 28
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 9d fb ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x15680 fault_29
+bf 1d 00 00 00                                  | edi = 29
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 7d fb ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x156a0 fault_30
+bf 1e 00 00 00                                  | edi = 30
+48 8b 74 24 08                                  | rsi = u64[rsp + 8]
+48 8b 14 24                                     | rdx = u64[rsp]
+e8 5d fb ff ff                                  | crack
+cc cc cc cc cc cc cc cc cc cc cc cc cc
+
+# 0x156c0 fault_31
+bf 1f 00 00 00                                  | edi = 31
+48 8b 34 24                                     | rsi = u64[rsp]
+ba 00 00 00 00                                  | edx = 0
+e8 3d fb ff ff                                  | crack

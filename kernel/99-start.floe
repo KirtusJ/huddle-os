@@ -1,0 +1,86 @@
+// Where the boot code arrives, and where a fault would end.
+
+fn start() noreturn may sti {
+    hardware
+    wire_up
+    u32[tone] = 1
+    u32[quantum] = 64
+    u32[pace] = 1
+    clear
+    block(edi = 0, esi = 0, edx = 1024, ecx = 768, r8d = 0x0a111d)
+    say "\n{gold}  Huddle{ink} is awake.\n\n"
+    say "{dim}  Programs on this disk: {ink}"
+    decimal(edi = PROGRAMS)
+    say "{dim}. Checking each one, then running it in\n  every state on every byte before I trust it.\n"
+    flush
+    hatch_all
+    ebx = eax
+    say "  Hatched: {leaf}"
+    decimal(edi = ebx)
+    say "{dim}.\n"
+    find_egg
+    if (u32[egg_safe] != 0) {
+        say "\n  This is winter {gold}"
+        decimal(edi = u32[winters])
+        say "{dim}."
+        if (u32[egg_size] != 0) {
+            say " In the egg:{snow}\n\n    "
+            egg_text
+        }
+        say "{dim}\n"
+        hatch_egg
+    } else {
+        say "\n  I found no egg on this disk, so I will not write to it.\n"
+    }
+    say "{ink}\n  Type {gold}help{ink} to see what I can do, or {gold}about{ink} for the reason.\n\n"
+    land
+    u32[panel_due] = 1
+    scene
+    panel
+    top_bar
+    sti
+    forever {
+        say "{gold}\x7f{ink} "
+        read_line
+        command
+        u32[tone] = 1
+    }
+}
+
+// The processor found something wrong. No accepted kernel should come here,
+// so say everything that might explain it, and stop.
+fn crack(edi 0..31, rsi 0..0xffffffffffffffff, rdx 0..0xffffffffffffffff) noreturn may fault_address, hlt {
+    ebx = edi
+    r12 = rsi
+    r13 = rdx
+    fault_address
+    r14 = rax
+    aim_home
+    u32[cursor] = 0
+    clear
+    say "{rose}\n\n  The ice cracked.\n\n{ink}  "
+    eax = u32[FAULT_NOTE + rbx*4]
+    rdi = &[IMAGE + rax]
+    print(esi = u8[FAULT_NOTE_SIZE + rbx])
+    say "\n\n{dim}  at      {ice}"
+    rdi = r12
+    rdi >>= 32
+    hex8
+    edi = r12d
+    hex8
+    say "\n{dim}  code    {ice}"
+    rdi = r13
+    rdi >>= 32
+    hex8
+    edi = r13d
+    hex8
+    say "\n{dim}  address {ice}"
+    rdi = r14
+    rdi >>= 32
+    hex8
+    edi = r14d
+    hex8
+    say "\n\n{dim}  A checked kernel should not get here. Please keep these numbers.\n"
+    flush
+    forever { hlt }
+}

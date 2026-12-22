@@ -1,0 +1,451 @@
+// Laying a program: an editor for machine code with a type checker behind
+// every key. Also the reader that explains one rule per line.
+
+array nest_body: u8[256]         // The body being written, as bytes.
+cell body_size: u32 <= 192
+cell half: u32 <= 16             // 16, or a first hex digit that waits.
+cell verdict: u32 <= 11
+cell claim: u32 <= 63            // The policy it is meant to follow.
+cell clutch: u32 <= 16           // How many were laid here.
+
+fn letter_of(edi 0..3) {
+    putc(edi = u8[LANE_NAME + rdi])
+    return
+}
+
+fn right_side() {
+    eax = u32[r_y]
+    if (eax == 3) { hex2(edi = u32[r_k]) return }
+    letter_of(edi = eax)
+    return
+}
+
+// One rule in Emperor's notation.
+fn show_rule() {
+    keep rbx
+    ebx = u32[r_kind]
+    say "{ink}"
+    if (ebx == BANK) {
+        say "Z = bank of "
+        decimal(edi = u32[r_k])
+        return
+    }
+    if (ebx == WINDOW) { say "X = window" return }
+    if (ebx == REPLACE) { say "Y = table[Y]" return }
+    if (ebx == EMIT) {
+        say "{gold}emit "
+        letter_of(edi = u32[r_x])
+        say "{ink}"
+        return
+    }
+    if (ebx == SET) {
+        letter_of(edi = u32[r_z])
+        say " = "
+        letter_of(edi = u32[r_x])
+        eax = u32[r_cc]
+        eax *= 4
+        rdi = &[COMPARISON + rax]
+        print(esi = 4)
+        right_side
+        return
+    }
+    letter_of(edi = u32[r_x])
+    if (ebx == NEG) {
+        say " = -"
+        letter_of(edi = u32[r_x])
+        return
+    }
+    if (ebx == COPY) { say " = " }
+    if (ebx == AND) { say " &= " }
+    if (ebx == OR) { say " |= " }
+    if (ebx == XOR) { say " ^= " }
+    right_side
+    return
+}
+
+fn show_type(edi 0..3) {
+    eax = u8[lanes + rdi]
+    if (eax == 0) { say "{dim}-    " return }
+    if (eax == 1) { say "{ice}byte " return }
+    say "{leaf}bit  "
+    return
+}
+
+// Hex digits of the draft, the low one first.
+fn digits_at(edi 0..255, esi 0..16) {
+    keep rbx r12 r13
+    ebx = edi
+    r13d = esi
+    r12d = 0
+    while (r12d < r13d) {
+        eax = r12d
+        eax >>= 1
+        eax = u8[draft + rbx + rax]
+        if (r12d & 1) { eax >>= 4 }
+        eax &= 15
+        if (eax == 0) { say "{dim}" } else { say "{ice}" }
+        eax = r12d
+        eax >>= 1
+        eax = u8[draft + rbx + rax]
+        if (r12d & 1) { eax >>= 4 }
+        eax &= 15
+        putc(edi = u8[HEX + rax])
+        r12d += 1
+    }
+    return
+}
+
+// The constants of the rule at an offset, for the three rules that hold many.
+fn constants(edi 0..234) {
+    keep rbx r12
+    ebx = edi
+    eax = u32[r_kind]
+    if (eax == REPLACE) {
+        say "{dim}         0 to 7 become  "
+        ebx += 8
+        digits_at(edi = ebx, esi = 8)
+        say "{ink}\n"
+        return
+    }
+    if (eax == WINDOW) {
+        say "{dim}         from "
+        hex2(edi = u8[draft + rbx + 5])
+        say ", four parts, by state  "
+        ebx += 21
+        digits_at(edi = ebx, esi = 8)
+        say "{ink}\n"
+        return
+    }
+    if (eax != BANK) { return }
+    say "{dim}         by low digit   0123456789abcdef\n"
+    r12d = u32[r_k]
+    ebx += 6
+    while (r12d != 0) {
+        if (ebx > 234) { break }
+        say "{dim}         from "
+        hex2(edi = u8[draft + rbx + 3])
+        say "        "
+        eax = ebx
+        eax += 6
+        digits_at(edi = eax, esi = 16)
+        say "{ink}\n"
+        ebx += 18
+        r12d -= 1
+    }
+    return
+}
+
+// Walk the draft rule by rule, with the types after each. At most edi lines.
+// With esi, show what is in the tables too.
+fn explain(edi 0..64, esi 0..1) {
+    keep rbx r12 r13
+    r12d = edi
+    r13d = esi
+    frame
+    if (eax != 0) { return }
+    fresh_types
+    ebx = 23
+    while (r12d != 0) {
+        eax = u32[body_end]
+        if (ebx >= eax) { break }
+        rule_at(edi = ebx)
+        if (eax == 0) { break }
+        say "{dim}  "
+        edi = ebx
+        edi -= 23
+        hex2
+        tab(edi = 7)
+        show_rule
+        tab(edi = 25)
+        eax = u32[r_size]
+        ebx += eax
+        type_step
+        if (eax != 0) { newline break }
+        show_type(edi = 0)
+        show_type(edi = 1)
+        show_type(edi = 2)
+        say "{ink}\n"
+        if (r13d != 0) {
+            eax = u32[r_size]
+            edi = ebx
+            edi -= eax
+            if (edi > 234) { break }
+            constants
+        }
+        r12d -= 1
+        if (ebx > 234) { break }
+    }
+    return
+}
+
+// Bring a program back from its slot into the draft.
+fn recall(edi 0..63) {
+    edi <<= 8
+    ecx = 0
+    while (ecx < 256) {
+        eax = u8[NEST + rdi + rcx]
+        u8[draft + rcx] = eax
+        ecx += 1
+    }
+    return
+}
+
+fn rules(edi 0..63) {
+    keep rbx
+    ebx = edi
+    recall
+    eax = u8[slot_size + rbx]
+    if (eax > 234) { return }
+    u32[draft_size] = eax
+    say "{dim}  at   rule              X    Y    Z{ink}\n"
+    explain(edi = 40, esi = 1)
+    return
+}
+
+fn lay_word() {
+    if (u32[args] < 2) {
+        say "{rose}  Lay a program for which policy?{dim} Try {gold}lay lines{dim} first.{ink}\n"
+        return
+    }
+    find(rdi = POLICY_NAME, esi = POLICIES, edx = 1)
+    if (eax > 63) {
+        say "{rose}  No policy has that name.{dim} They are in the fourth column of programs.{ink}\n"
+        return
+    }
+    u32[claim] = eax
+    lay
+    return
+}
+
+// Wrap the body in the fixed frame, with the distances it needs.
+fn wrap() {
+    keep rbx
+    ebx = u32[body_size]
+    rdi = draft
+    ecx = 128
+    eax = 0
+    fill32
+    ecx = 0
+    while (ecx < 23) {
+        eax = u8[FRAME + rcx]
+        u8[draft + rcx] = eax
+        ecx += 1
+    }
+    ecx = 0
+    while (ecx < ebx) {
+        eax = u8[nest_body + rcx]
+        u8[draft + rcx + 23] = eax
+        ecx += 1
+    }
+    ecx = 0
+    while (ecx < 19) {
+        eax = u8[FRAME + rcx + 23]
+        u8[draft + rbx + rcx + 23] = eax
+        ecx += 1
+    }
+    eax = ebx
+    eax += 15
+    u32[draft + 15] = eax
+    neg eax
+    u32[draft + rbx + 30] = eax
+    eax = ebx
+    eax += 42
+    u32[draft_size] = eax
+    return
+}
+
+// The body size of the shortest accepted program for this policy, or 0.
+fn shortest() -> eax 0..255 {
+    eax = 255
+    ecx = 0
+    while (ecx < 64) {
+        if (u8[slot_ready + rcx] != 0) {
+            edx = u8[slot_policy + rcx]
+            r8d = u32[claim]
+            if (edx == r8d) {
+                edx = u8[slot_size + rcx]
+                if (edx < eax) { eax = edx }
+            }
+        }
+        ecx += 1
+    }
+    if (eax < 42 || eax == 255) { eax = 0 return }
+    eax -= 42
+    return
+}
+
+fn say_reason(edi 0..11) {
+    eax = u32[REASON + rdi*4]
+    esi = u8[REASON_SIZE + rdi]
+    rdi = &[IMAGE + rax]
+    print
+    return
+}
+
+fn draw_lay() {
+    keep rbx r12
+    clear
+    say "{gold}  laying a program for {ice}"
+    policy_words(edi = u32[claim])
+    shortest
+    if (eax != 0) {
+        ebx = eax
+        say "{dim}  The shortest one here has "
+        decimal(edi = ebx)
+        say " bytes.\n"
+    }
+    say "{dim}  Type hex. Backspace takes a byte back. Enter hatches. Esc leaves.\n\n"
+    ebx = 0
+    r12d = u32[slip]
+    forever {
+        eax = u32[body_size]
+        if (ebx > eax) { break }
+        eax = ebx
+        eax &= 15
+        if (eax == 0) { say "\n   " }
+        eax = u32[body_size]
+        if (ebx == eax) {                // The cursor.
+            say "{gold}"
+            eax = u32[half]
+            if (eax < 16) { putc(edi = u8[HEX + rax]) } else { putc(edi = '_') }
+            break
+        }
+        // Red from the first byte that the checker could not accept.
+        eax = ebx
+        eax += 23
+        if (u32[verdict] != 0 && eax >= r12d) { say "{rose}" } else { say "{ink}" }
+        hex2(edi = u8[nest_body + rbx])
+        say " "
+        ebx += 1
+    }
+    say "\n\n  "
+    eax = u32[verdict]
+    if (eax == 0) { say "{leaf}\x1d well typed. It cannot leave its input, and it will stop." } else {
+        say "{rose}\x1e "
+        say_reason(edi = u32[verdict])
+    }
+    say "{ink}\n\n{dim}  at   rule              X    Y    Z{ink}\n"
+    explain(edi = 20, esi = 0)
+    return
+}
+
+fn look_again() {
+    wrap
+    receive_draft
+    u32[verdict] = eax
+    if (u32[body_size] < 6 && eax == 1) { u32[slip] = 23 }
+    draw_lay
+    return
+}
+
+fn lay() {
+    keep rbx
+    u32[body_size] = 0
+    u32[half] = 16
+    look_again
+    forever {
+        wait_key
+        ebx = eax
+        if (ebx == 27) { break }
+        if (ebx == 10) {
+            if (u32[verdict] == 0) {
+                hatch
+                break
+            }
+            continue
+        }
+        if (ebx == 8) {
+            if (u32[half] < 16) {
+                u32[half] = 16
+            } else {
+                eax = u32[body_size]
+                if (eax != 0) { eax -= 1 u32[body_size] = eax }
+            }
+            look_again
+            continue
+        }
+        // A hex digit, large or small.
+        if (ebx >= '0' && ebx <= '9') { ebx -= '0' } else {
+            ebx |= 32
+            if (ebx < 'a' || ebx > 'f') { continue }
+            ebx -= 'a' - 10
+        }
+        eax = u32[half]
+        if (eax > 15) {
+            u32[half] = ebx
+            draw_lay
+            continue
+        }
+        eax <<= 4
+        eax |= ebx
+        u32[half] = 16
+        ecx = u32[body_size]
+        if (ecx < 192) {
+            u8[nest_body + rcx] = eax
+            ecx += 1
+            u32[body_size] = ecx
+        }
+        look_again
+    }
+    if (ebx == 27) { clear }
+    return
+}
+
+fn hatch() {
+    keep rbx r12
+    say "\n"
+    ebx = u32[clutch]
+    if (ebx >= 16) { say "{rose}  Sixteen were laid already. There is no room.{ink}\n" return }
+    ebx += OWN
+    install(edi = ebx)
+    if (eax != 0) {
+        r12d = eax
+        say "{rose}  Refused. "
+        say_reason(edi = r12d)
+        say "{ink}\n"
+        return
+    }
+    eax = u32[claim]
+    u8[slot_policy + rbx] = eax
+    agree(edi = ebx, esi = eax)
+    if (eax != 0) {
+        r12d = eax
+        say "{rose}  It runs safely, but it does not follow the policy.\n{dim}  "
+        if (r12d == 1) {
+            say "In state {ice}"
+            decimal(edi = u32[bad_state])
+            say "{dim}, the byte {ice}"
+            hex2(edi = u32[bad_byte])
+            say "{dim} gives a different answer.{ink}\n"
+        }
+        if (r12d == 2) { say "Two states ended up with the same byte.{ink}\n" }
+        if (r12d == 3) { say "Some state can never be reached.{ink}\n" }
+        return
+    }
+    // Name it after its policy, with a letter.
+    r12d = u32[claim]
+    if (r12d >= POLICIES) { return }
+    r12d *= 12
+    edx = ebx
+    edx *= 12
+    ecx = 0
+    while (ecx < 10) {
+        eax = u8[POLICY_NAME + r12 + rcx]
+        if (eax == 0) { break }
+        u8[slot_name + rdx + rcx] = eax
+        ecx += 1
+    }
+    u8[slot_name + rdx + rcx] = '.'
+    eax = ebx
+    eax -= OWN
+    edi = eax
+    eax += 'a'
+    u8[slot_name + rdx + rcx + 1] = eax
+    edi += 1
+    u32[clutch] = edi
+    u8[slot_ready + rbx] = 2
+    say "{leaf}  It hatched.{ink} Checked in every state on every byte. Its name is {gold}"
+    slot_letters(edi = ebx)
+    say "{ink}.\n"
+    return
+}

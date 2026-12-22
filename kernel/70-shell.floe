@@ -1,0 +1,559 @@
+// The shell. It finds the words of a line with an Emperor program too.
+
+array arg_at: u8[4] <= 127
+array arg_size: u8[4] <= 127
+cell args: u32 <= 4
+cell winters: u32
+cell egg_size: u32 <= 240
+cell egg_safe: u32 <= 1          // The disk is ours, and may be written.
+array egg: u8[1024]
+
+fn split() {
+    keep rbx r12
+    u32[args] = 0
+    ebx = 0
+    r12d = u8[encode + WORDS * 16]
+    forever {
+        eax = u32[line_size]
+        if (ebx >= eax) { break }
+        rdi = &[line + rbx]
+        fold_memory(esi = 1, edx = r12d, r9d = WORDS)
+        ecx = eax
+        rax >>= 32
+        eax &= 255
+        r12d = eax
+        edx = u32[args]
+        if (ecx != 0) {                  // A word starts here.
+            if (edx > 3) { break }
+            u8[arg_at + rdx] = ebx
+            u8[arg_size + rdx] = 0
+            edx += 1
+            u32[args] = edx
+        }
+        eax = u8[decode + WORDS * 256 + rax]
+        if (eax == 1 && edx != 0) {
+            eax = u8[arg_size + rdx - 1]
+            if (eax < 127) { eax += 1 }
+            u8[arg_size + rdx - 1] = eax
+        }
+        ebx += 1
+    }
+    return
+}
+
+// Compare word edx with a name of at most twelve bytes, from the image.
+fn find(rdi IMAGE..LAST, esi 0..64, edx 0..3) -> eax 0..255 {
+    keep rbx
+    eax = u8[arg_at + rdx]
+    r9 = &[line + rax]
+    r10d = u8[arg_size + rdx]
+    if (r10d > 12) { goto .none }
+    eax = 0
+    while (eax < esi) {
+        r8d = eax
+        r8d *= 12
+        r8 += rdi
+        ecx = 0
+        forever {
+            if (ecx >= 12) { goto .found }
+            r11d = u8[r8 + rcx]
+            ebx = 0
+            if (ecx < r10d) { ebx = u8[r9 + rcx] }
+            if (ebx != r11d) { break }
+            ecx += 1
+        }
+        eax += 1
+    }
+.none:
+    eax = 255
+.found:
+    return
+}
+
+// The same for the names of programs, which are in memory.
+fn find_slot(edx 0..3) -> eax 0..255 {
+    keep rbx
+    eax = u8[arg_at + rdx]
+    r9 = &[line + rax]
+    r10d = u8[arg_size + rdx]
+    if (r10d > 12) { goto .none }
+    eax = 0
+    while (eax < 64) {
+        if (u8[slot_ready + rax] != 0) {
+            r8d = eax
+            r8d *= 12
+            ecx = 0
+            forever {
+                if (ecx >= 12) { goto .found }
+                r11d = u8[slot_name + r8 + rcx]
+                ebx = 0
+                if (ecx < r10d) { ebx = u8[r9 + rcx] }
+                if (ebx != r11d) { break }
+                ecx += 1
+            }
+        }
+        eax += 1
+    }
+.none:
+    eax = 255
+.found:
+    return
+}
+
+// A number in word edx, or 0xffffffff.
+fn number(edx 0..3) -> eax 0..0xffffffff {
+    ecx = u8[arg_at + rdx]
+    r8d = u8[arg_size + rdx]
+    if (r8d == 0 || r8d > 6) { goto .none }
+    r8d += ecx
+    eax = 0
+    while (ecx < r8d) {
+        edx = u8[line + rcx]
+        if (edx < '0' || edx > '9') { goto .none }
+        eax *= 10
+        eax += edx
+        eax -= '0'
+        ecx += 1
+    }
+    return
+.none:
+    eax = 0xffffffff
+    return
+}
+
+fn file_word(edx 0..3) -> eax 0..255 {
+    keep rbx
+    ebx = edx
+    eax = u32[args]
+    if (ebx >= eax) {
+        say "{rose}  Which file?{dim} Try ls.{ink}\n"
+        eax = 255
+        return
+    }
+    find(rdi = FILE_NAME, esi = FILES, edx = ebx)
+    if (eax == 255) { say "{rose}  No file has that name.{dim} Try ls.{ink}\n" eax = 255 }
+    return
+}
+
+fn program_word(edx 0..3) -> eax 0..255 {
+    keep rbx
+    ebx = edx
+    eax = u32[args]
+    if (ebx >= eax) {
+        say "{rose}  Which program?{dim} Try programs.{ink}\n"
+        eax = 255
+        return
+    }
+    find_slot(edx = ebx)
+    if (eax == 255) { say "{rose}  No program has that name.{dim} Try programs.{ink}\n" eax = 255 }
+    return
+}
+
+fn list_files() {
+    keep rbx
+    ebx = 0
+    while (ebx < FILES) {
+        say "  {ice}"
+        eax = ebx
+        eax *= 12
+        rdi = &[FILE_NAME + rax]
+        name(esi = 12)
+        tab(edi = 17)
+        say "{dim}"
+        decimal(edi = u32[FILE_SIZE + rbx*4])
+        tab(edi = 26)
+        eax = u32[FILE_NOTE + rbx*4]
+        rdi = &[IMAGE + rax]
+        esi = u8[FILE_NOTE_SIZE + rbx]
+        say_note
+        ebx += 1
+    }
+    return
+}
+
+fn say_note(rdi IMAGE..LAST, esi 0..255) {
+    print
+    say "{ink}\n"
+    return
+}
+
+fn list_programs() {
+    keep rbx
+    say "{dim}  name        bytes states policy       about{ink}\n"
+    ebx = 0
+    while (ebx < 64) {
+        eax = u8[slot_ready + rbx]
+        if (eax != 0) {
+            if (eax == 2) { say "{gold}" } else { say "{ice}" }
+            say "  "
+            slot_letters(edi = ebx)
+            tab(edi = 14)
+            say "{dim}"
+            decimal(edi = u8[slot_size + rbx])
+            tab(edi = 20)
+            eax = u8[slot_policy + rbx]
+            if (eax < POLICIES) { decimal(edi = u8[POLICY_STATES + rax]) }
+            tab(edi = 27)
+            policy_words(edi = u8[slot_policy + rbx])
+        }
+        ebx += 1
+    }
+    return
+}
+
+fn policy_words(edi 0..63) {
+    keep rbx
+    ebx = edi
+    if (ebx >= POLICIES) { newline return }
+    eax = ebx
+    eax *= 12
+    rdi = &[POLICY_NAME + rax]
+    name(esi = 12)
+    tab(edi = 40)
+    eax = u32[POLICY_NOTE + rbx*4]
+    rdi = &[IMAGE + rax]
+    esi = u8[POLICY_NOTE_SIZE + rbx]
+    say_note
+    return
+}
+
+fn list_commands() {
+    keep rbx
+    ebx = 0
+    while (ebx < COMMANDS) {
+        say "  {gold}"
+        eax = ebx
+        eax *= 12
+        rdi = &[COMMAND_NAME + rax]
+        name(esi = 12)
+        tab(edi = 12)
+        say "{ice}"
+        eax = u32[COMMAND_USE + rbx*4]
+        rdi = &[IMAGE + rax]
+        print(esi = u8[COMMAND_USE_SIZE + rbx])
+        tab(edi = 32)
+        say "{ink}"
+        eax = u32[COMMAND_NOTE + rbx*4]
+        rdi = &[IMAGE + rax]
+        print(esi = u8[COMMAND_NOTE_SIZE + rbx])
+        newline
+        wire(edi = 10)
+        ebx += 1
+    }
+    say "{dim}\n  Up brings back a line. Tab completes a word.{ink}\n"
+    return
+}
+
+fn list_jobs() {
+    keep rbx r12
+    r12d = 0
+    ebx = 0
+    while (ebx < 8) {
+        eax = u8[job_state + rbx]
+        if (eax != 0) {
+            r12d = 1
+            say "  {gold}"
+            edi = ebx
+            edi += 1
+            decimal
+            say "  {ice}"
+            slot_letters(edi = u8[job_slot + rbx])
+            tab(edi = 18)
+            say "{dim}"
+            job_file_name(edi = ebx)
+            tab(edi = 32)
+            say "{ink}"
+            decimal(edi = u32[job_count + rbx*4])
+            tab(edi = 42)
+            say "{dim}turns "
+            decimal(edi = u32[job_turns + rbx*4])
+            tab(edi = 56)
+            say "byte {ice}"
+            hex2(edi = u8[job_seed + rbx])
+            if (u8[job_state + rbx] == 2) { say "{leaf}  done" }
+            eax = u32[job_moults + rbx*4]
+            if (eax != 0) { say "{rose}  moulted" }
+            say "{ink}\n"
+        }
+        ebx += 1
+    }
+    if (r12d == 0) { say "{dim}  Nobody is working. Try {gold}send catalog.json json 40{ink}\n" }
+    return
+}
+
+fn job_file_name(edi 0..7) {
+    eax = u8[job_file + rdi]
+    eax *= 12
+    rdi = &[FILE_NAME + rax]
+    name(esi = 12)
+    return
+}
+
+// A job number in word 1, as 0 to 7. 255 after a complaint.
+fn job_word() -> eax 0..255 {
+    if (u32[args] < 2) { goto .no }
+    number(edx = 1)
+    if (eax == 0 || eax > 8) { goto .no }
+    eax -= 1
+    ecx = eax
+    if (u8[job_state + rcx] != 1) { goto .no }
+    return
+.no:
+    say "{rose}  Which working job?{dim} Try jobs.{ink}\n"
+    eax = 255
+    return
+}
+
+// Finish the word before the cursor from commands, files or programs.
+fn complete() {
+    keep rbx rbp r12 r13
+    split
+    ebx = u32[args]
+    if (ebx == 0) { return }
+    ebx -= 1
+    r12d = u8[arg_at + rbx]              // The last word must touch the cursor.
+    r13d = u8[arg_size + rbx]
+    eax = r12d
+    eax += r13d
+    ecx = u32[line_size]
+    if (eax != ecx) { return }
+    if (ebx == 0) {
+        rdi = COMMAND_NAME
+        esi = COMMANDS
+    } else {
+        rdi = FILE_NAME
+        esi = FILES
+    }
+    match_start(edx = r12d, ecx = r13d)
+    if (eax == 255 && ebx != 0) {
+        match_slot(edx = r12d, ecx = r13d)
+        if (eax == 255) { return }
+        eax *= 12
+        rbx = &[slot_name + rax]
+        ebp = r13d
+        while (ebp < 12) {
+            edi = u8[rbx + rbp]
+            type_more
+            if (eax == 0) { return }
+            ebp += 1
+        }
+        type_more(edi = ' ')
+        return
+    }
+    if (eax >= 64) { return }
+    eax *= 12
+    if (ebx == 0) { rbx = &[COMMAND_NAME + rax] } else { rbx = &[FILE_NAME + rax] }
+    ebp = r13d
+    while (ebp < 12) {
+        edi = u8[rbx + rbp]
+        type_more
+        if (eax == 0) { return }
+        ebp += 1
+    }
+    type_more(edi = ' ')
+    return
+}
+
+// Add one completed letter. At the end of the name, add a space and return 0.
+fn type_more(edi 0..255) -> eax 0..1 {
+    keep rbx r12
+    r12d = 1
+    ebx = edi
+    if (ebx == 0) { ebx = ' ' r12d = 0 }
+    ecx = u32[line_size]
+    if (ecx >= 60) { eax = 0 return }
+    u8[line + rcx] = ebx
+    ecx += 1
+    u32[line_size] = ecx
+    putc(edi = ebx)
+    eax = r12d
+    return
+}
+
+fn match_start(rdi IMAGE..LAST, esi 0..64, edx 0..127, ecx 0..127) -> eax 0..255 {
+    if (ecx == 0 || ecx > 12) { eax = 255 return }
+    r9 = &[line + rdx]
+    eax = 0
+    while (eax < esi) {
+        r8d = eax
+        r8d *= 12
+        r8 += rdi
+        edx = 0
+        forever {
+            if (edx >= ecx) { return }
+            r10d = u8[r8 + rdx]
+            r11d = u8[r9 + rdx]
+            if (r10d != r11d) { break }
+            edx += 1
+        }
+        eax += 1
+    }
+    eax = 255
+    return
+}
+
+fn match_slot(edx 0..127, ecx 0..127) -> eax 0..255 {
+    if (ecx == 0 || ecx > 12) { eax = 255 return }
+    r9 = &[line + rdx]
+    eax = 0
+    while (eax < 64) {
+        if (u8[slot_ready + rax] != 0) {
+            r8d = eax
+            r8d *= 12
+            edx = 0
+            forever {
+                if (edx >= ecx) { return }
+                r10d = u8[slot_name + r8 + rdx]
+                r11d = u8[r9 + rdx]
+                if (r10d != r11d) { break }
+                edx += 1
+            }
+        }
+        eax += 1
+    }
+    eax = 255
+    return
+}
+
+fn command() {
+    keep rbx r12 r13
+    split
+    if (u32[args] == 0) { return }
+    find(rdi = COMMAND_NAME, esi = COMMANDS, edx = 0)
+    ebx = eax
+    if (ebx == 255) {
+        say "{rose}  I do not know that word.{dim} Try help.{ink}\n"
+        return
+    }
+    if (ebx == C_HELP) { list_commands return }
+    if (ebx == C_LS) { list_files return }
+    if (ebx == C_PROGRAMS) { list_programs return }
+    if (ebx == C_JOBS) { list_jobs return }
+    if (ebx == C_CLEAR) { clear return }
+    if (ebx == C_CAT) {
+        file_word(edx = 1)
+        if (eax > 63) { return }
+        cat(edi = eax)
+        return
+    }
+    if (ebx == C_ABOUT) { cat(edi = F_ABOUT) return }
+    if (ebx == C_POWERS) { cat(edi = F_POWERS) return }
+    if (ebx == C_PAINT || ebx == C_COUNT || ebx == C_SEND) {
+        file_word(edx = 1)
+        if (eax > 63) { return }
+        r12d = eax
+        program_word(edx = 2)
+        if (eax > 63) { return }
+        r13d = eax
+        if (ebx == C_PAINT) { paint(edi = r12d, esi = r13d) return }
+        if (ebx == C_COUNT) { tally(edi = r12d, esi = r13d) return }
+        eax = 0
+        if (u32[args] > 3) {
+            number(edx = 3)
+            if (eax == 0 || eax > 99999) { say "{rose}  How many times? A number up to 99999.{ink}\n" return }
+            eax -= 1
+        }
+        join(edi = r12d, esi = r13d, edx = eax)
+        if (eax > 7) { say "{rose}  The huddle is full. Eight can work at once.{ink}\n" return }
+        ebx = eax
+        say "  {dim}Job {gold}"
+        ebx += 1
+        decimal(edi = ebx)
+        say "{dim} joined the huddle.{ink}\n"
+        return
+    }
+    if (ebx == C_MOULT) {
+        job_word
+        if (eax > 7) { return }
+        r12d = eax
+        program_word(edx = 2)
+        if (eax > 63) { return }
+        r13d = eax
+        ebx = u8[job_seed + r12]
+        moult(edi = r12d, esi = r13d)
+        if (eax == 0) { say "{rose}  That program follows a different policy, so the job would change its meaning.{ink}\n" return }
+        say "  {dim}New feathers. The byte {ice}"
+        hex2(edi = ebx)
+        say "{dim} became {ice}"
+        hex2(edi = u8[job_seed + r12])
+        say "{dim} and the count goes on.{ink}\n"
+        return
+    }
+    if (ebx == C_PACE) {
+        eax = 0xffffffff
+        if (u32[args] > 1) { number(edx = 1) }
+        if (eax == 0 || eax > 4096) { say "{rose}  A pace is a number of turns per tick, from 1 to 4096.{ink}\n" return }
+        u32[pace] = eax
+        return
+    }
+    if (ebx == C_RULES) {
+        program_word(edx = 1)
+        if (eax > 63) { return }
+        rules(edi = eax)
+        return
+    }
+    if (ebx == C_LAY) { lay_word return }
+    if (ebx == C_BROOD) {
+        program_word(edx = 1)
+        if (eax > 63) { return }
+        brood(edi = eax)
+        return
+    }
+    if (ebx == C_SNOW) {
+        eax = RULE30
+        if (u32[args] > 1) {
+            program_word(edx = 1)
+            if (eax > 63) { return }
+        }
+        snow(edi = eax)
+        return
+    }
+    if (ebx == C_KEEP) { keep_word return }
+    if (ebx == C_EGG) { show_egg return }
+    if (ebx == C_SING) { sing return }
+    if (ebx == C_SCAN) {
+        file_word(edx = 1)
+        if (eax > 63) { return }
+        scan(edi = eax)
+        return
+    }
+    return
+}
+
+// Count vowel groups on each line. A silent e is a group too, so for most
+// English this is a little more than the syllables.
+fn scan(edi 0..63) {
+    keep rbx rbp r12 r13
+    if (edi >= FILES) { return }
+    r13d = u32[FILE_SIZE + rdi*4]
+    ebx = u32[FILE_AT + rdi*4]
+    r13d += ebx
+    r12d = u8[encode + VOWELS * 16]
+    ebp = 0
+    u32[shown] = 0
+    while (ebx < r13d) {
+        if (ebx > LAST - IMAGE) { break }
+        rdi = &[IMAGE + rbx]
+        fold_image(esi = 1, edx = r12d, r9d = VOWELS)
+        ecx = eax
+        rax >>= 32
+        eax &= 255
+        r12d = eax
+        ebp += ecx
+        edi = u8[IMAGE + rbx]
+        if (edi == 10) {
+            if (ebp != 0) {
+                tab(edi = 40)
+                say "{gold}"
+                decimal(edi = ebp)
+                say "{ink}"
+            }
+            ebp = 0
+            edi = 10
+        }
+        show_byte
+        if (eax != 0) { break }
+        ebx += 1
+    }
+    return
+}

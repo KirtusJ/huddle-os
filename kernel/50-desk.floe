@@ -1,0 +1,189 @@
+// Waiting for a person, and doing the background work meanwhile.
+
+cell key_seed: u32 <= 255        // The keyboard program's byte of state.
+cell last_tick: u32
+cell clock_due: u32
+cell scene_due: u32
+array line: u8[256]
+cell line_size: u32 <= 120
+array before: u8[256]            // The line entered before this one.
+cell before_size: u32 <= 120
+
+// One decoded key, or 0. Ordinary characters are themselves. Arrows and other
+// special keys are 128 and up.
+fn next_key() -> eax 0..255 {
+    keep rbx r12
+    forever {
+        ebx = u32[raw_tail]
+        eax = u32[raw_head]
+        if (eax == ebx) { eax = 0 return }
+        r12d = u8[raw + rbx]
+        // What was held before this byte?
+        rdi = &[raw + rbx]
+        edx = u32[key_seed]
+        ecx = ebx
+        ecx += 1
+        ecx &= 255
+        u32[raw_tail] = ecx
+        ebx = u8[decode + KEYS * 256 + rdx]
+        fold_memory(esi = 1, r9d = KEYS)
+        ecx = eax
+        rax >>= 32
+        eax &= 255
+        u32[key_seed] = eax
+        if (ecx != 1) { continue }       // A release or a modifier.
+        r12d &= 127
+        if (ebx & 4) {                   // After the E0 prefix.
+            eax = u8[FAR_KEYS + r12]
+        } else {
+            ecx = ebx
+            ecx &= 1
+            ecx <<= 7
+            eax = u8[NEAR_KEYS + rcx + r12]
+            if (ebx & 2) { eax &= 31 }   // Ctrl.
+        }
+        if (eax != 0) { return }
+    }
+}
+
+// What the machine does between keys. Nothing here can take long, because no
+// Emperor program can run past the end of its input.
+fn idle() may hlt {
+    keep rbx r12
+    eax = u32[ticks]
+    ecx = u32[last_tick]
+    if (eax != ecx) {
+        u32[last_tick] = eax
+        ebx = u32[pace]
+        while (ebx != 0) {
+            take_turn
+            ebx -= 1
+        }
+        eax = u32[ticks]
+        ecx = u32[scene_due]
+        eax -= ecx
+        if (eax >= 8) {
+            eax = u32[ticks]
+            u32[scene_due] = eax
+            scene
+            panel
+        }
+        eax = u32[ticks]
+        ecx = u32[clock_due]
+        eax -= ecx
+        if (eax >= 100) {
+            eax = u32[ticks]
+            u32[clock_due] = eax
+            top_bar
+        }
+    }
+    flush
+    hlt
+    return
+}
+
+fn wait_key() -> eax 1..255 {
+    forever {
+        next_key
+        if (eax != 0) { return }
+        idle
+    }
+}
+
+// Long output stops when the console is full. Returns 1 to stop.
+fn rest_here() -> eax 0..1 {
+    keep rbx
+    say "{dim}  any key for more, q to stop"
+    wait_key
+    ebx = eax
+    // Take the notice away again.
+    eax = u32[row]
+    ecx = eax
+    u8[stale + rcx] = 1
+    eax *= 160
+    rdi = &[grid + rax]
+    ecx = 40
+    eax = BLANK
+    fill32
+    u32[col] = 0
+    u32[tone] = 1
+    eax = 0
+    if (ebx == 'q' || ebx == 27) { eax = 1 }
+    return
+}
+
+// Read a line with the usual keys. Up brings back the last one.
+fn read_line() {
+    keep rbx
+    u32[line_size] = 0
+    u32[cursor] = 1
+    forever {
+        wait_key
+        ebx = eax
+        ecx = u32[line_size]
+        if (ebx == 10) { break }
+        if (ebx == 8) {
+            if (ecx != 0) {
+                ecx -= 1
+                u32[line_size] = ecx
+                rub_out
+            }
+            continue
+        }
+        if (ebx == 9) { complete continue }
+        if (ebx == 128 && ecx == 0) {
+            rdi = line
+            rsi = before
+            ecx = 256
+            copy8
+            eax = u32[before_size]
+            u32[line_size] = eax
+            show_line
+            continue
+        }
+        if (ebx < 32 || ebx > 126) { continue }
+        if (ecx < 60) {
+            u8[line + rcx] = ebx
+            ecx += 1
+            u32[line_size] = ecx
+            putc(edi = ebx)
+        }
+    }
+    u32[cursor] = 0
+    if (u32[line_size] != 0) {
+        rdi = before
+        rsi = line
+        ecx = 256
+        copy8
+        eax = u32[line_size]
+        u32[before_size] = eax
+    }
+    newline
+    wire(edi = 10)
+    return
+}
+
+fn show_line() {
+    keep rbx
+    ebx = 0
+    forever {
+        eax = u32[line_size]
+        if (ebx >= eax) { break }
+        putc(edi = u8[line + rbx])
+        ebx += 1
+    }
+    return
+}
+
+fn rub_out() {
+    ecx = u32[col]
+    if (ecx == 0) { return }
+    ecx -= 1
+    u32[col] = ecx
+    edx = u32[row]
+    u8[stale + rdx] = 1
+    edx *= COLS
+    edx += ecx
+    u16[grid + rdx*2] = 0x0120
+    return
+}

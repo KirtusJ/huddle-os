@@ -1,0 +1,12 @@
+The word for penguin
+
+  Français    manchot
+  Español     pingüino
+  Suomi       pingviini
+  Ελληνικά    πιγκουίνος
+  日本語      ペンギン
+  한국어      펭귄
+  emoji       🐧
+
+This console has only the letters of ASCII, so the rest shows as squares.
+The utf8 program still counts each one once. paint words.txt utf8

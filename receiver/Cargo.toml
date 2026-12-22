@@ -1,0 +1,18 @@
+[package]
+name = "huddle-receiver"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Static receiver for EK01 kernel text"
+publish = false
+
+[lib]
+name = "ek01"
+path = "src/lib.rs"
+
+[[bin]]
+name = "receive"
+path = "src/main.rs"
+
+[profile.release]
+overflow-checks = true

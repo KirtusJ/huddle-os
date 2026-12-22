@@ -1,0 +1,332 @@
+// The picture on the right: the sky, the ice, and who is working.
+
+const WIDE = 352
+const HIGH = 240
+const RIGHT = 672                // Where the picture starts on the screen.
+const SKYLINE = 150
+const SKY_AT = 0x400000          // Two canvases, one for the sky behind.
+const SHOW_AT = 0x460000
+const PANEL = 688
+
+
+// The mountains and the ice. They never change.
+fn land() {
+    keep rbx
+    ebx = 0
+    while (ebx < WIDE) {
+        eax = SKYLINE
+        ecx = u8[RIDGE + rbx]
+        eax -= ecx
+        ecx = eax                        // From the top of the ridge down.
+        r9d = eax
+        while (ecx < HIGH) {
+            if (ecx < SKYLINE) {
+                eax = 0x15223a
+                edx = ecx
+                edx -= r9d
+                r8d = u8[RIDGE + rbx]
+                r8d >>= 2
+                if (edx < r8d) { eax = 0x33486a }
+            } else {
+                eax = u32[GROUND + rcx*4 - SKYLINE * 4]
+            }
+            edx = ecx
+            edx *= WIDE
+            edx += ebx
+            u32[SKY_AT + rdx*4] = eax
+            ecx += 1
+        }
+        ebx += 1
+    }
+    return
+}
+
+// Two curtains of light. Each column has a lower edge and a strength, and the
+// light fades upward from the edge.
+fn sky() {
+    keep rbx rbp r12 r13 r14 r15
+    r15d = u32[ticks]
+    r15d >>= 3
+    ebx = 0
+    while (ebx < WIDE) {
+        // The first curtain drifts right, the second left.
+        eax = ebx
+        eax += r15d
+        eax &= 255
+        ecx = u8[WAVE + rax]
+        ecx >>= 2
+        eax = ebx
+        eax *= 3
+        eax -= r15d
+        eax &= 255
+        edx = u8[WAVE + rax]
+        edx >>= 4
+        r12d = ecx
+        r12d += edx
+        r12d += 44                       // 44 to 122
+        eax = ebx
+        eax *= 7
+        eax += r15d
+        eax &= 255
+        ecx = u8[WAVE + rax]
+        eax = ebx
+        eax *= 2
+        eax -= r15d
+        eax -= r15d
+        eax &= 255
+        edx = u8[WAVE + rax]
+        ecx += edx
+        ecx >>= 5
+        ecx <<= 7
+        r13d = ecx
+        eax = ebx
+        eax -= r15d
+        eax += 80
+        eax &= 255
+        ecx = u8[WAVE + rax]
+        ecx >>= 3
+        r14d = ecx
+        r14d += 26                       // 26 to 57
+        eax = ebx
+        eax *= 5
+        eax -= r15d
+        eax &= 255
+        ecx = u8[WAVE + rax]
+        ecx >>= 4
+        ecx <<= 7
+        ebp = ecx
+        esi = SKYLINE
+        eax = u8[RIDGE + rbx]
+        esi -= eax
+        ecx = 0
+        while (ecx < esi) {
+            eax = u32[NIGHT + rcx*4]
+            edx = r12d
+            edx -= ecx
+            if (edx < 128) {
+                r8d = r13d
+                r8d += edx
+                r8d = u32[CURTAIN + r8*4]
+                eax += r8d
+            }
+            edx = r14d
+            edx -= ecx
+            if (edx < 128) {
+                r8d = ebp
+                r8d += edx
+                r8d = u32[VEIL + r8*4]
+                eax += r8d
+            }
+            r8d = ecx
+            r8d *= WIDE
+            r8d += ebx
+            u32[SKY_AT + r8*4] = eax
+            ecx += 1
+        }
+        ebx += 1
+    }
+    // Stars shine through it. A few of them twinkle.
+    ebx = 0
+    while (ebx < STARS) {
+        eax = ebx
+        eax *= 29
+        eax += r15d
+        eax &= 63
+        ecx = u32[STAR_AT + rbx*4]
+        edx = 0xdfe9f5
+        if (eax < 6) { edx = 0x6c7f98 }
+        u32[SKY_AT + rcx*4] = edx
+        ebx += 1
+    }
+    return
+}
+
+// One picture, two screen dots for each of its own.
+fn bird(edi 0..4, esi 0..316, edx 0..190) {
+    keep rbx rbp r12
+    edi *= 384
+    r9d = 0
+    while (r9d < 24) {
+        r10d = 0
+        while (r10d < 16) {
+            eax = r9d
+            eax <<= 4
+            eax += r10d
+            eax += edi
+            r11d = u32[BIRDS + rax*4]
+            if (r11d != 0) {
+                eax = r9d
+                eax <<= 1
+                eax += edx
+                eax *= WIDE
+                eax += esi
+                eax += r10d
+                eax += r10d
+                u32[SHOW_AT + rax*4] = r11d
+                u32[SHOW_AT + rax*4 + 4] = r11d
+                u32[SHOW_AT + rax*4 + WIDE * 4] = r11d
+                u32[SHOW_AT + rax*4 + WIDE * 4 + 4] = r11d
+            }
+            r10d += 1
+        }
+        r9d += 1
+    }
+    return
+}
+
+fn scene() {
+    keep rbx rbp r12 r13
+    sky
+    rdi = SHOW_AT
+    rsi = SKY_AT
+    ecx = WIDE * HIGH
+    copy32
+    ebx = 0
+    while (ebx < FLOCK) {
+        // A small step runs through the crowd from left to right.
+        eax = u32[ticks]
+        eax >>= 3
+        r12d = u16[FLOCK_X + rbx*2]
+        ecx = r12d
+        ecx >>= 3
+        eax -= ecx
+        eax &= 255
+        eax = u8[SHUFFLE + rax]
+        r12d += eax
+        r13d = u8[FLOCK_Y + rbx]
+        ebp = 6
+        edi = 1                          // Backs to the wind.
+        if (ebx < 7) { edi = 4 }         // The far row, in the haze.
+        ecx = u8[FLOCK_JOB + rbx]
+        if (ecx < 8) {
+            eax = u8[job_state + rcx]
+            if (eax == 1) {
+                edi = 0                  // At work.
+                eax = u32[turn]
+                if (eax == ecx) { ebp = 0 }
+            }
+            if (eax == 2) { edi = 2 }
+        }
+        r13d += ebp
+        bird(esi = r12d, edx = r13d)
+        ebx += 1
+    }
+    bird(edi = 3, esi = 306, edx = 186)  // And one with the egg.
+    ebx = 0
+    while (ebx < HIGH) {
+        eax = ebx
+        eax += 32
+        ecx = u32[pitch]
+        rax *= rcx
+        rdi = &[SCREEN + rax + RIGHT * 4]
+        eax = ebx
+        eax *= WIDE
+        rsi = &[SHOW_AT + rax*4]
+        ecx = WIDE
+        copy32
+        ebx += 1
+    }
+    return
+}
+
+fn top_bar() {
+    keep rbx
+    block(edi = 0, esi = 0, edx = 1024, ecx = 32, r8d = 0x121c2c)
+    aim_at(edi = 16, esi = 8, edx = 0xf3)
+    u32[heavy] = 1
+    say "HUDDLE"
+    u32[heavy] = 0
+    u32[tone] = 0xf2
+    say "   an operating system in Emperor"
+    aim_at(edi = 832, esi = 8, edx = 0xf2)
+    if (u32[winters] != 0) {
+        say "winter "
+        decimal(edi = u32[winters])
+    }
+    aim_at(edi = 944, esi = 8, edx = 0xf1)
+    wall(edi = 4)
+    two(edi = eax)
+    putc(edi = ':')
+    wall(edi = 2)
+    two(edi = eax)
+    putc(edi = ':')
+    wall(edi = 0)
+    two(edi = eax)
+    aim_home
+    return
+}
+
+fn fill_to(edi 0..1016) {                // Spaces, up to a place on the screen.
+    keep rbx
+    ebx = edi
+    if (ebx > 1008) { ebx = 1008 }
+    forever {
+        eax = u32[px]
+        if (eax >= ebx) { break }
+        putc(edi = ' ')
+    }
+    return
+}
+
+fn panel() {
+    keep rbx r12 r13 r14
+    if (u32[panel_due] == 0) { return }
+    u32[panel_due] = 0
+    ebx = 0
+    r14d = 0
+    while (ebx < 8) {
+        r12d = ebx
+        r12d *= 52
+        r12d += 300                      // The top of this place.
+        if (u8[job_state + rbx] != 0) {
+            r14d = 1
+            aim_at(edi = PANEL, esi = r12d, edx = 3)
+            edi = ebx
+            edi += 1
+            decimal
+            u32[tone] = 1
+            say " "
+            slot_letters(edi = u8[job_slot + rbx])
+            fill_to(edi = PANEL + 104)
+            u32[tone] = 2
+            job_file_name(edi = ebx)
+            fill_to(edi = PANEL + 216)
+            u32[tone] = 1
+            decimal(edi = u32[job_count + rbx*4])
+            fill_to(edi = PANEL + 304)
+            r12d += 18
+            aim_at(edi = PANEL + 216, esi = r12d, edx = 2)
+            say "byte "
+            u32[tone] = 5
+            hex2(edi = u8[job_seed + rbx])
+            u32[tone] = 8
+            if (u8[job_state + rbx] == 2) { say " done" }
+            fill_to(edi = PANEL + 304)
+            // How far through the file, in 200 dots.
+            eax = u8[job_file + rbx]
+            ecx = u32[FILE_SIZE + rax*4]
+            eax = u32[job_at + rbx*4]
+            eax *= 200
+            edx = 0
+            if (ecx == 0) { ecx = 1 }
+            div ecx
+            if (eax > 200) { eax = 200 }
+            r13d = eax
+            r12d += 6
+            block(edi = PANEL, esi = r12d, edx = r13d, ecx = 4, r8d = 0xf3b84b)
+            edi = PANEL
+            edi += r13d
+            edx = 200
+            edx -= r13d
+            block(esi = r12d, ecx = 4, r8d = 0x1c2a40)
+        }
+        ebx += 1
+    }
+    aim_home
+    if (r14d == 0) {
+        aim_at(edi = PANEL, esi = 300, edx = 2)
+        say "Everyone is resting."
+        aim_home
+    }
+    return
+}

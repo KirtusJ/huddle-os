@@ -1,0 +1,13 @@
+{
+  "station": "Huddle",
+  "season": { "from": "April", "to": "December", "dark": true },
+  "birds": [
+    { "ring": 14, "name": "Pip", "note": "keeps left: always" },
+    { "ring": 27, "name": "Oslo", "note": "says \"no\" to fish" },
+    { "ring": 31, "name": "Juniper", "eggs": 1 },
+    { "ring": 58, "name": "Tamsin", "note": "path C:\\ice\\" }
+  ],
+  "winds": [ 12, 31, 44, 29 ],
+  "tags": {},
+  "last": { "seen": { "by": "the door", "at": "06:10" } }
+}

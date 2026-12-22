@@ -1,0 +1,277 @@
+# The first eight sectors of the disk, written by hand.
+# Bytes on the left are the source. Notes on the right are for people, and the
+# tests ask nasm whether each note means its bytes. {r8:x} and {r16:x} {r32:x}
+# are distances, {a16:x} and {a32:x} addresses, {name} a number from the build.
+bits 16
+start:
+fa                          | cli
+31 c0                       | xor ax,ax
+8e d8                       | mov ds,ax
+8e c0                       | mov es,ax
+8e d0                       | mov ss,ax
+bc 00 7c                    | mov sp,0x7c00
+fb                          | sti
+fc                          | cld
+88 16 00 05                 | mov [0x500],dl
+be {a16:first}              | mov si,first
+b4 42                       | mov ah,0x42
+cd 13                       | int 0x13
+72 {r8:fail}                | jc fail
+more:
+a1 {a16:left}               | mov ax,[left]
+85 c0                       | test ax,ax
+74 {r8:loaded}              | jz loaded
+83 f8 40                    | cmp ax,64
+76 {r8:few}                 | jbe few
+b8 40 00                    | mov ax,64
+few:
+a3 {a16:count}              | mov [count],ax
+29 06 {a16:left}            | sub [left],ax
+50                          | push ax
+be {a16:more_dap}               | mov si,more_dap
+b4 42                       | mov ah,0x42
+8a 16 00 05                 | mov dl,[0x500]
+cd 13                       | int 0x13
+58                          | pop ax
+72 {r8:fail}                | jc fail
+01 06 {a16:lba}             | add [lba],ax
+c1 e0 05                    | shl ax,5
+01 06 {a16:place}           | add [place],ax
+eb {r8:more}                | jmp short more
+loaded:
+e9 {r16:stage}              | jmp near stage
+fail:
+be {a16:no_disk}            | mov si,no_disk
+# Print a message at SI and stop.
+tell:
+31 c0                       | xor ax,ax
+8e d8                       | mov ds,ax
+letter:
+ac                          | lodsb
+84 c0                       | test al,al
+74 {r8:stop}                | jz stop
+b4 0e                       | mov ah,0x0e
+bb 07 00                    | mov bx,7
+cd 10                       | int 0x10
+eb {r8:letter}              | jmp short letter
+stop:
+f4                          | hlt
+eb {r8:stop}                | jmp short stop
+# Two disk address packets. The first loads the seven sectors after this one.
+first:
+10 00 07 00 00 7e 00 00 01 00 00 00 00 00 00 00
+more_dap:
+10 00
+count:
+00 00
+00 00
+place:
+00 10
+lba:
+08 00 00 00 00 00 00 00
+left:
+{sectors}
+no_disk:
+"The huddle did not form. The disk could not be read.\0"
+at 0x1f0
+"HUDDLE  "
+00 00 00 00 00 00
+55 aa
+# Sector 1.
+stage:
+b8 01 24                    | mov ax,0x2401
+cd 15                       | int 0x15
+e4 92                       | in al,0x92
+0c 02                       | or al,2
+24 fe                       | and al,0xfe
+e6 92                       | out 0x92,al
+# Long mode and no-execute pages are both needed.
+66 b8 00 00 00 80           | mov eax,0x80000000
+0f a2                       | cpuid
+66 3d 01 00 00 80           | cmp eax,0x80000001
+72 {r8:old}                 | jb old
+66 b8 01 00 00 80           | mov eax,0x80000001
+0f a2                       | cpuid
+66 81 e2 00 00 10 20        | and edx,0x20100000
+66 81 fa 00 00 10 20        | cmp edx,0x20100000
+74 {r8:screen}              | je screen
+old:
+be {a16:no_long}            | mov si,no_long
+e9 {r16:tell}               | jmp near tell
+nomode:
+be {a16:no_mode}            | mov si,no_mode
+e9 {r16:tell}               | jmp near tell
+# Ask the video BIOS for 1024 by 768 in 32-bit colour, with a linear buffer.
+screen:
+bf 00 90                    | mov di,0x9000
+66 c7 05 56 42 45 32        | mov dword [di],'VBE2'
+b8 00 4f                    | mov ax,0x4f00
+cd 10                       | int 0x10
+83 f8 4f                    | cmp ax,0x4f
+75 {r8:nomode}              | jne nomode
+0f b4 36 0e 90              | lfs si,[0x900e]
+next:
+64 8b 0c                    | mov cx,[fs:si]
+83 c6 02                    | add si,2
+83 f9 ff                    | cmp cx,-1
+74 {r8:nomode}              | je nomode
+56                          | push si
+0f a0                       | push fs
+51                          | push cx
+bf 00 92                    | mov di,0x9200
+b8 01 4f                    | mov ax,0x4f01
+cd 10                       | int 0x10
+59                          | pop cx
+0f a1                       | pop fs
+5e                          | pop si
+83 f8 4f                    | cmp ax,0x4f
+75 {r8:next}                | jne next
+a1 00 92                    | mov ax,[0x9200]
+25 81 00                    | and ax,strict word 0x81
+3d 81 00                    | cmp ax,strict word 0x81
+75 {r8:next}                | jne next
+81 3e 12 92 00 04           | cmp word [0x9212],1024
+75 {r8:next}                | jne next
+81 3e 14 92 00 03           | cmp word [0x9214],768
+75 {r8:next}                | jne next
+80 3e 19 92 20              | cmp byte [0x9219],32
+75 {r8:next}                | jne next
+80 3e 20 92 10              | cmp byte [0x9220],16
+75 {r8:next}                | jne next
+89 cb                       | mov bx,cx
+80 cf 40                    | or bh,0x40
+b8 02 4f                    | mov ax,0x4f02
+cd 10                       | int 0x10
+83 f8 4f                    | cmp ax,0x4f
+75 {r8:nomode}              | jne nomode
+# Bytes per line. Version 3 keeps a separate number for the linear mode.
+a1 10 92                    | mov ax,[0x9210]
+81 3e 04 90 00 03           | cmp word [0x9004],0x300
+72 {r8:pitch}               | jb pitch
+a1 32 92                    | mov ax,[0x9232]
+pitch:
+a3 04 05                    | mov [0x504],ax
+3d 00 20                    | cmp ax,8192
+0f 87 {r16:nomode}          | ja near nomode
+fa                          | cli
+0f 01 16 {a16:gdtr}         | lgdt [gdtr]
+0f 20 c0                    | mov eax,cr0
+0c 01                       | or al,1
+0f 22 c0                    | mov cr0,eax
+ea {a16:protected} 08 00    | jmp 0x08:protected
+bits 32
+protected:
+66 b8 10 00                 | mov ax,0x10
+8e d8                       | mov ds,ax
+8e c0                       | mov es,ax
+8e d0                       | mov ss,ax
+bc 00 7c 00 00              | mov esp,0x7c00
+# Everything from 1 to 8 MiB starts at zero. Every guard relies on this.
+bf 00 00 10 00              | mov edi,0x100000
+b9 00 00 1c 00              | mov ecx,0x1c0000
+31 c0                       | xor eax,eax
+f3 ab                       | rep stosd
+# Page tables. The kernel never gets a mapping for these pages.
+c7 05 00 00 10 00 03 10 10 00  | mov dword [0x100000],0x101003
+c7 05 00 10 10 00 03 20 10 00  | mov dword [0x101000],0x102003
+c7 05 08 10 10 00 03 30 10 00  | mov dword [0x101008],0x103003
+c7 05 00 20 10 00 03 40 10 00  | mov dword [0x102000],0x104003
+c7 05 08 20 10 00 03 50 10 00  | mov dword [0x102008],0x105003
+# 4 to 8 MiB: writable, never executable, in two large pages.
+c7 05 10 20 10 00 83 00 40 00  | mov dword [0x102010],0x400083
+c7 05 14 20 10 00 00 00 00 80  | mov dword [0x102014],0x80000000
+c7 05 18 20 10 00 83 00 60 00  | mov dword [0x102018],0x600083
+c7 05 1c 20 10 00 00 00 00 80  | mov dword [0x10201c],0x80000000
+c7 05 00 30 10 00 03 60 10 00  | mov dword [0x103000],0x106003
+c7 05 08 30 10 00 03 70 10 00  | mov dword [0x103008],0x107003
+c7 05 10 30 10 00 03 80 10 00  | mov dword [0x103010],0x108003
+c7 05 18 30 10 00 03 90 10 00  | mov dword [0x103018],0x109003
+# This code, readable and executable while the processor changes mode.
+bf 38 40 10 00              | mov edi,0x104038
+b8 01 70 00 00              | mov eax,0x7001
+b9 02 00 00 00              | mov ecx,2
+e8 {r32:executable}         | call executable
+# Kernel text: executable and read-only.
+bf 80 40 10 00              | mov edi,0x104080
+b8 01 00 01 00              | mov eax,0x10001
+b9 {text_pages}             | mov ecx,{text_pages}
+e8 {r32:executable}         | call executable
+# Tables and files: read-only. EDI and EAX continue.
+b9 {read_pages}             | mov ecx,{read_pages}
+e8 {r32:plain}              | call plain
+# The nest, once executable and once writable, never both in one place.
+bf 80 48 10 00              | mov edi,0x104880
+b8 01 00 11 00              | mov eax,0x110001
+b9 04 00 00 00              | mov ecx,4
+e8 {r32:executable}         | call executable
+bf 00 49 10 00              | mov edi,0x104900
+b8 03 00 11 00              | mov eax,0x110003
+b9 04 00 00 00              | mov ecx,4
+e8 {r32:plain}              | call plain
+# 2 to 4 MiB: writable. One page below the stack stays unmapped.
+bf 00 50 10 00              | mov edi,0x105000
+b8 03 00 20 00              | mov eax,0x200003
+b9 00 02 00 00              | mov ecx,512
+e8 {r32:plain}              | call plain
+c7 05 b8 5f 10 00 00 00 00 00  | mov dword [0x105fb8],0
+# The screen, wherever it is, appears at 1 GiB.
+bf 00 60 10 00              | mov edi,0x106000
+a1 28 92 00 00              | mov eax,[0x9228]
+25 00 f0 ff ff              | and eax,0xfffff000
+0c 03                       | or al,3
+b9 00 08 00 00              | mov ecx,2048
+e8 {r32:plain}              | call plain
+0f b7 2d 04 05 00 00        | movzx ebp,word [0x504]
+0f 20 e0                    | mov eax,cr4
+83 c8 20                    | or eax,0x20
+0f 22 e0                    | mov cr4,eax
+b8 00 00 10 00              | mov eax,0x100000
+0f 22 d8                    | mov cr3,eax
+b9 80 00 00 c0              | mov ecx,0xc0000080
+0f 32                       | rdmsr
+0d 00 09 00 00              | or eax,0x900
+0f 30                       | wrmsr
+# Paging on, and read-only pages bind the kernel too.
+0f 20 c0                    | mov eax,cr0
+0d 00 00 01 80              | or eax,0x80010000
+0f 22 c0                    | mov cr0,eax
+ea {a32:full} 18 00         | jmp 0x18:full
+executable:
+89 07                       | mov [edi],eax
+83 c7 08                    | add edi,8
+05 00 10 00 00              | add eax,0x1000
+e2 {r8:executable}          | loop executable
+c3                          | ret
+plain:
+89 07                       | mov [edi],eax
+c7 47 04 00 00 00 80        | mov dword [edi+4],0x80000000
+83 c7 08                    | add edi,8
+05 00 10 00 00              | add eax,0x1000
+e2 {r8:plain}               | loop plain
+c3                          | ret
+bits 64
+full:
+66 b8 10 00                 | mov ax,0x10
+8e d8                       | mov ds,ax
+8e c0                       | mov es,ax
+8e d0                       | mov ss,ax
+bc 00 00 40 00              | mov esp,0x400000
+89 2c 25 00 00 20 00        | mov [0x200000],ebp
+0f 01 1c 25 {a32:idtr}      | lidt [idtr]
+b8 {entry}                  | mov eax,{entry}
+ff e0                       | jmp rax
+align 8
+gdt:
+00 00 00 00 00 00 00 00
+ff ff 00 00 00 9b cf 00
+ff ff 00 00 00 93 cf 00
+ff ff 00 00 00 9b af 00
+gdtr:
+1f 00 {a32:gdt}
+idtr:
+ff 0f {idt} 00 00 00 00
+no_long:
+"Huddle needs a 64-bit processor with no-execute pages.\0"
+no_mode:
+"Huddle needs a 1024 by 768 screen in 32-bit colour.\0"
+at 0x1000

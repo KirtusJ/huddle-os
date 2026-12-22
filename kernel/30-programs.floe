@@ -1,0 +1,631 @@
+// Emperor programs. The one place where the kernel runs code that is not its own.
+
+const NEST = 0x110000            // Where programs run. Read-only and executable.
+const NEST_IN = 0x120000         // The same pages. Writable and not executable.
+const OWN = 48                   // Slots from here on belong to the person at the desk.
+
+array slot_policy: u8[64] <= 63
+array slot_ready: u8[64] <= 2    // 1: matches its policy. 2: made here.
+array slot_size: u8[64]
+array slot_name: u8[768]         // Twelve bytes each.
+array encode: u8[1024]           // The byte that stands for each state.
+array decode: u8[16384] <= 15    // And back.
+
+// Call the program in slot r9. A receiver cannot follow a call to an address
+// in a register, so these exact bytes are part of the policy. A slot that never
+// passed the type check does nothing. The answer holds a count and a state.
+fn gate(rdi 0..0xffffffffffffffff, rsi 0..4096, rdx 0..255, r9d 0..63) -> eax 0..0xffffffffff gate {
+    if (u8[typed + r9] == 0) {
+        eax = edx
+        rax <<= 32
+        return
+    }
+    r9d <<= 8
+    r9d += NEST
+    bytes 0x41 0xff 0xd1         // call r9
+    return
+}
+
+// Run one program over bytes of the image, or of memory.
+fn fold_image(rdi IMAGE..LAST, rsi 0..4096, rdx 0..255, r9d 0..63) -> eax 0..0xffffffffff may gate {
+    gate
+    return
+}
+
+fn fold_memory(rdi MEMORY..MEMORY_LAST, rsi 0..4096, rdx 0..255, r9d 0..63) -> eax 0..0xffffffffff may gate {
+    gate
+    return
+}
+
+// ---- The receiver, on board ---------------------------------------------
+// The same obligations that Emperor's ER01 receiver checks, for one image in
+// `draft`. This is a third implementation. See tests/receivers.rs.
+
+array draft: u8[512]
+cell draft_size: u32 <= 234
+cell body_end: u32 <= 234
+cell slip: u32 <= 511            // Where the check stopped.
+array lanes: u8[4] <= 2          // X, Y, Z: nothing yet, a byte, a bit.
+cell emitted: u32 <= 1
+cell r_kind: u32 <= 10
+cell r_x: u32 <= 3
+cell r_y: u32 <= 3               // 3 means a constant, in r_k.
+cell r_z: u32 <= 3
+cell r_k: u32 <= 255
+cell r_cc: u32 <= 7
+cell r_size: u32 <= 255
+array mine: u8[16]
+
+const COPY = 1
+const AND = 2
+const OR = 3
+const XOR = 4
+const NEG = 5
+const SET = 6
+const EMIT = 7
+const BANK = 8
+const WINDOW = 9
+const REPLACE = 10
+
+// Do the bytes at an offset match a template? Some of its places are free.
+fn fits(edi 0..255, esi 0..15) -> eax 0..1 {
+    ecx = u8[SHAPE_SIZE + rsi]
+    esi <<= 6
+    edx = 0
+    while (edx < ecx) {
+        if (u8[SHAPE_FIXED + rsi + rdx] != 0) {
+            eax = u8[draft + rdi + rdx]
+            r8d = u8[SHAPE + rsi + rdx]
+            if (eax != r8d) {
+                eax = 0
+                return
+            }
+        }
+        edx += 1
+    }
+    eax = 1
+    return
+}
+
+// X, Y or Z from the low bits of a ModRM byte, or 3 for any other register.
+fn lane(edi 0..255) -> eax 0..3 {
+    edi &= 7
+    eax = u8[LANE + rdi]
+    return
+}
+
+// The SETcc that must follow a comparison.
+fn setting(edi 0..255) -> eax 0..1 {
+    keep rbx
+    rbx = rdi
+    if (u8[draft + rbx] != 0x41) { goto .no }
+    if (u8[draft + rbx + 1] != 0x0f) { goto .no }
+    eax = u8[draft + rbx + 2]
+    if (eax < 0x92 || eax > 0x97) { goto .no }
+    eax -= 0x92
+    u32[r_cc] = eax
+    edi = u8[draft + rbx + 3]
+    eax = edi
+    eax &= 0xf8
+    if (eax != 0xc0) { goto .no }
+    lane
+    if (eax == 3) { goto .no }
+    u32[r_z] = eax
+    u32[r_kind] = SET
+    eax = 1
+    return
+.no:
+    eax = 0
+    return
+}
+
+// Rows in strictly rising order, then the nibble selection.
+fn bank_at(edi 0..234) -> eax 0..1 {
+    keep rbx r12 r13
+    rbx = rdi
+    fits(edi = ebx, esi = 4)
+    if (eax == 0) { goto .no }
+    ebx += 6
+    r12d = 0                             // One more than the last cut.
+    r13d = 0
+    while (r13d < 8) {
+        if (ebx > 240) { goto .no }
+        fits(edi = ebx, esi = 5)
+        if (eax == 0) { break }
+        eax = u8[draft + rbx + 3]
+        if (eax < r12d) { goto .no }
+        eax += 1
+        r12d = eax
+        ebx += 18
+        r13d += 1
+    }
+    if (r13d == 0) { goto .no }
+    if (ebx > 240) { goto .no }
+    fits(edi = ebx, esi = 6)
+    if (eax == 0) { goto .no }
+    eax = r13d
+    eax *= 18
+    eax += 19
+    u32[r_size] = eax
+    u32[r_kind] = BANK
+    u32[r_k] = r13d
+    eax = 1
+    return
+.no:
+    eax = 0
+    return
+}
+
+fn window_at(edi 0..234) -> eax 0..1 {
+    keep rbx
+    rbx = rdi
+    fits(edi = ebx, esi = 7)
+    if (eax == 0) { goto .no }
+    ecx = u8[draft + rbx + 27]
+    if (ecx > 6) { goto .no }
+    eax = 4
+    eax <<= ecx
+    edx = u8[draft + rbx + 12]
+    edx <<= 8
+    r8d = u8[draft + rbx + 11]
+    edx |= r8d
+    if (eax != edx) { goto .no }
+    r8d = u8[draft + rbx + 5]
+    edx += r8d
+    if (edx > 256) { goto .no }
+    eax = u8[draft + rbx + 46]
+    if (eax != 0x92 && eax != 0x93) { goto .no }
+    eax -= 0x92
+    u32[r_cc] = eax
+    u32[r_size] = 52
+    u32[r_kind] = WINDOW
+    eax = 1
+    return
+.no:
+    eax = 0
+    return
+}
+
+// Read the rule at an offset into the r_ cells.
+fn rule_at(edi 0..234) -> eax 0..1 {
+    keep rbx r12 r13 r14
+    rbx = rdi
+    u32[r_kind] = 0
+    u32[r_z] = 3
+    u32[r_y] = 3
+    r12d = u8[draft + rbx]
+    r13d = u8[draft + rbx + 1]
+    r14d = u8[draft + rbx + 2]
+    if (r12d == 0x41 && r13d == 0xbb) {
+        bank_at(edi = ebx)
+        return
+    }
+    if (r14d < 0xc0) { goto .no }
+    if (r12d == 0x44) {
+        if (r13d == 0x01) {
+            eax = r14d
+            eax &= 7
+            if (eax != 0) { goto .no }
+            edi = r14d
+            edi >>= 3
+            lane
+            if (eax == 3) { goto .no }
+            u32[r_x] = eax
+            u32[r_kind] = EMIT
+            u32[r_size] = 3
+            eax = 1
+            return
+        }
+        if (r13d != 0x89) { goto .no }
+        if (r14d == 0xc1) {
+            window_at(edi = ebx)
+            return
+        }
+        fits(edi = ebx, esi = 8)
+        if (eax == 0) { goto .no }
+        u32[r_kind] = REPLACE
+        u32[r_size] = 19
+        return
+    }
+    lane(edi = r14d)
+    if (eax == 3) { goto .no }
+    u32[r_x] = eax
+    if (r12d == 0x45) {
+        edi = r14d
+        edi >>= 3
+        lane
+        if (eax == 3) { goto .no }
+        u32[r_y] = eax
+        u32[r_size] = 3
+        if (r13d == 0x89) { u32[r_kind] = COPY goto .yes }
+        if (r13d == 0x21) { u32[r_kind] = AND goto .yes }
+        if (r13d == 0x09) { u32[r_kind] = OR goto .yes }
+        if (r13d == 0x31) { u32[r_kind] = XOR goto .yes }
+        if (r13d != 0x39) { goto .no }
+        u32[r_size] = 7
+        ebx += 3
+        setting(edi = ebx)
+        return
+    }
+    if (r12d != 0x41) { goto .no }
+    r14d >>= 3
+    r14d &= 7
+    if (r13d == 0xf6) {
+        if (r14d != 3) { goto .no }
+        u32[r_kind] = NEG
+        u32[r_size] = 3
+        goto .yes
+    }
+    if (r13d != 0x80) { goto .no }
+    eax = u8[draft + rbx + 3]
+    u32[r_k] = eax
+    u32[r_size] = 4
+    if (r14d == 4) { u32[r_kind] = AND goto .yes }
+    if (r14d == 1) { u32[r_kind] = OR goto .yes }
+    if (r14d == 6) { u32[r_kind] = XOR goto .yes }
+    if (r14d != 7) { goto .no }
+    u32[r_size] = 8
+    ebx += 4
+    setting(edi = ebx)
+    return
+.yes:
+    eax = 1
+    return
+.no:
+    eax = 0
+    return
+}
+
+// The type of r_y, or of the constant. Zero if nothing is there.
+fn right_type() -> eax 0..2 {
+    eax = u32[r_y]
+    if (eax == 3) {
+        if (u32[r_k] <= 1) { eax = 2 return }
+        eax = 1
+        return
+    }
+    eax = u8[lanes + rax]
+    return
+}
+
+// Apply the rule to the lanes. 0 is well typed. Otherwise the reason.
+fn type_step() -> eax 0..11 {
+    keep rbx r12 r13
+    ebx = u32[r_kind]
+    r12d = u32[r_x]
+    r13d = u8[lanes + r12]
+    if (ebx == BANK) { u8[lanes + 2] = 1 goto .fine }
+    if (ebx == WINDOW) { u8[lanes] = 2 goto .fine }
+    if (ebx == REPLACE) { u8[lanes + 1] = 1 goto .fine }
+    if (ebx == EMIT) {
+        if (r13d == 0) { goto .unset }
+        if (r13d != 2) { eax = 9 return }
+        if (u32[emitted] != 0) { eax = 10 return }
+        u32[emitted] = 1
+        goto .fine
+    }
+    if (ebx == COPY) {
+        right_type
+        if (eax == 0) { goto .unset }
+        u8[lanes + r12] = eax
+        goto .fine
+    }
+    if (r13d == 0) { goto .unset }
+    if (ebx == NEG) { u8[lanes + r12] = 1 goto .fine }
+    right_type
+    if (eax == 0) { goto .unset }
+    if (ebx == SET) {
+        ecx = u32[r_z]
+        if (u8[lanes + rcx] == 0) { goto .unset }
+        u8[lanes + rcx] = 2
+        goto .fine
+    }
+    // Now r13 and eax are 1 for a byte and 2 for a bit.
+    if (ebx == AND) {
+        if (r13d == 2 || eax == 2) { goto .bit }
+        goto .byte
+    }
+    if (r13d == 2 && eax == 2) { goto .bit }
+    if (ebx == XOR) {
+        ecx = u32[r_y]
+        if (ecx == r12d) { goto .bit }
+    }
+.byte:
+    u8[lanes + r12] = 1
+    goto .fine
+.bit:
+    u8[lanes + r12] = 2
+.fine:
+    eax = 0
+    return
+.unset:
+    eax = 8
+    return
+}
+
+fn fresh_types() {
+    u8[lanes] = 1
+    u8[lanes + 1] = 1
+    u8[lanes + 2] = 0
+    u32[emitted] = 0
+    return
+}
+
+// A little-endian word of the draft.
+fn word_at(edi 0..255) -> eax 0..0xffffffff {
+    eax = u32[draft + rdi]
+    return
+}
+
+// Everything outside the body. 0 is right.
+fn frame() -> eax 0..11 {
+    keep rbx r12
+    ebx = u32[draft_size]
+    if (ebx < 48) { eax = 1 return }
+    ebx -= 19
+    u32[body_end] = ebx
+    fits(edi = 0, esi = 0)
+    if (eax == 0) { eax = 2 return }
+    fits(edi = 19, esi = 1)
+    if (eax == 0) { eax = 2 return }
+    u32[slip] = ebx
+    fits(edi = ebx, esi = 2)
+    if (eax == 0) { eax = 3 return }
+    edi = ebx
+    edi += 11
+    fits(esi = 3)
+    if (eax == 0) { eax = 5 return }
+    // Forward past the loop, back to the read. The same distance both ways.
+    word_at(edi = 15)
+    ecx = ebx
+    ecx -= 8
+    if (eax != ecx) { eax = 4 return }
+    edi = ebx
+    edi += 7
+    word_at
+    ecx = ebx
+    ecx -= 8
+    neg ecx
+    if (eax != ecx) { eax = 4 return }
+    eax = 0
+    return
+}
+
+fn receive_draft() -> eax 0..11 {
+    keep rbx
+    u32[slip] = 0
+    frame
+    if (eax != 0) { return }
+    fresh_types
+    ebx = 23
+    forever {
+        eax = u32[body_end]
+        if (ebx >= eax) { break }
+        u32[slip] = ebx
+        rule_at(edi = ebx)
+        if (eax == 0) { eax = 6 return }
+        eax = u32[r_size]
+        eax += ebx
+        ecx = u32[body_end]
+        if (eax > ecx) { eax = 7 return }
+        ebx = eax
+        type_step
+        if (eax != 0) { return }
+    }
+    eax = 0
+    if (u32[emitted] == 0) { eax = 11 }
+    return
+}
+
+// The only writer of the nest and of `typed`. It checks what it copies.
+fn install(edi 0..63) -> eax 0..11 may nest, ledger {
+    keep rbx
+    rbx = rdi
+    receive_draft
+    if (eax != 0) { return }
+    ecx = ebx
+    ecx <<= 8
+    edx = 0
+    esi = u32[draft_size]
+    while (edx < 256) {
+        eax = 0xcc                       // After the end, a breakpoint.
+        if (edx < esi) { eax = u8[draft + rdx] }
+        u8[NEST_IN + rcx + rdx] = eax
+        edx += 1
+    }
+    u8[slot_size + rbx] = esi
+    u8[typed + rbx] = 1
+    eax = 0
+    return
+}
+
+// ---- Does it do what the policy says? -----------------------------------
+
+array cells: u8[4096]            // The next state, and 128 for an event.
+array used: u8[256]
+array one: u8[64]
+cell bad_state: u32 <= 15
+cell bad_byte: u32 <= 255
+cell bad_want: u32 <= 255
+cell bad_got: u32 <= 255
+
+// Spread a run-length policy over one cell per state and byte.
+fn expand(edi 0..63) -> eax 0..16 {
+    keep rbx rbp r12
+    if (edi >= POLICIES) { eax = 0 return }
+    eax = u32[POLICY_AT + rdi*4]
+    r12 = &[IMAGE + rax]
+    ebp = u8[POLICY_STATES + rdi]
+    esi = 5
+    ebx = 0
+    while (ebx < ebp) {
+        r8d = 0
+        forever {
+            if (esi > 4000) { eax = 0 return }
+            r9d = u8[r12 + rsi]
+            edx = u8[r12 + rsi + 1]
+            edx &= 15
+            eax = u8[r12 + rsi + 2]
+            eax &= 1
+            eax <<= 7
+            edx |= eax
+            esi += 3
+            while (r8d <= r9d && r8d < 256) {
+                eax = ebx
+                eax <<= 8
+                u8[cells + rax + r8] = edx
+                r8d += 1
+            }
+            if (r9d == 255) { break }
+        }
+        ebx += 1
+    }
+    eax = ebp
+    return
+}
+
+// Run the program once for every state it can be in and every byte. Work out
+// which byte stands for which state on the way. Any finite input is a chain of
+// these steps, so there is nothing else to try.
+// 0: it agrees. 1: a step differs. 2: two states share a byte. 3: a state
+// cannot be reached.
+fn agree(edi 0..63, esi 0..63) -> eax 0..3 {
+    keep rbx rbp r12 r13 r14 r15
+    rbx = rdi
+    expand(edi = esi)
+    if (eax == 0) { eax = 3 return }
+    r15d = eax
+    rdi = used
+    ecx = 256
+    eax = 0
+    fill8
+    ecx = ebx
+    ecx <<= 4
+    u8[encode + rcx] = 0
+    u8[used] = 1
+    r13d = 1                             // States that have a byte.
+    r14d = 1                             // And were not looked at yet.
+    while (r14d != 0) {
+        ebp = 0                          // The lowest of them.
+        ecx = r14d
+        while (!(ecx & 1) && ebp < 15) {
+            ecx >>= 1
+            ebp += 1
+        }
+        eax = 1
+        ecx = ebp
+        eax <<= ecx
+        r14d ^= eax
+        r12d = 0
+        while (r12d < 256) {
+            u8[one] = r12d
+            eax = ebx
+            eax <<= 4
+            edx = u8[encode + rax + rbp]
+            fold_memory(rdi = one, esi = 1, r9d = ebx)
+            ecx = eax                    // The count, then the state byte.
+            rax >>= 32
+            eax &= 255
+            edx = ebp
+            edx <<= 8
+            edx = u8[cells + rdx + r12]
+            esi = edx
+            esi >>= 7
+            if (esi != ecx) { goto .differs }
+            edx &= 15
+            // Bit edx of r13: has the next state a byte already?
+            ecx = edx
+            esi = r13d
+            esi >>= ecx
+            edi = ebx
+            edi <<= 4
+            if (esi & 1) {
+                esi = u8[encode + rdi + rdx]
+                if (esi != eax) { goto .differs }
+            } else {
+                if (u8[used + rax] != 0) { eax = 2 return }
+                u8[used + rax] = 1
+                u8[encode + rdi + rdx] = eax
+                edi = ebx
+                edi <<= 8
+                u8[decode + rdi + rax] = edx
+                esi = 1
+                esi <<= ecx
+                r13d |= esi
+                r14d |= esi
+            }
+            r12d += 1
+        }
+    }
+    // Every state of the policy was reached exactly when all bits are set.
+    eax = 2
+    ecx = r15d
+    ecx -= 1
+    ecx &= 15
+    eax <<= ecx
+    eax -= 1
+    if (eax != r13d) { eax = 3 return }
+    eax = 0
+    return
+.differs:
+    u32[bad_state] = ebp
+    ebx = r12d
+    ebx &= 255
+    u32[bad_byte] = ebx
+    eax = 1
+    return
+}
+
+fn slot_letters(edi 0..63) {             // Print a program's name.
+    keep rbx r12
+    ebx = edi
+    ebx *= 12
+    r12d = 0
+    while (r12d < 12) {
+        edi = u8[slot_name + rbx + r12]
+        if (edi == 0) { break }
+        putc
+        r12d += 1
+    }
+    return
+}
+
+// Check and install every program that came with the image.
+fn hatch_all() -> eax 0..64 {
+    keep rbx r12 r13
+    ebx = 0
+    r13d = 0
+    while (ebx < PROGRAMS) {
+        // Copy it, with its name, into memory that is not executable.
+        eax = u32[PROGRAM_AT + rbx*4]
+        rsi = &[IMAGE + rax]
+        rdi = draft
+        ecx = 256
+        copy8
+        eax = u8[PROGRAM_SIZE + rbx]
+        u32[draft_size] = eax
+        r12d = ebx
+        r12d *= 12
+        ecx = 0
+        while (ecx < 12) {
+            eax = u8[PROGRAM_NAME + r12 + rcx]
+            u8[slot_name + r12 + rcx] = eax
+            ecx += 1
+        }
+        eax = u8[PROGRAM_POLICY + rbx]
+        u8[slot_policy + rbx] = eax
+        install(edi = ebx)
+        if (eax == 0) {
+            esi = u8[slot_policy + rbx]
+            agree(edi = ebx)
+            if (eax == 0) {
+                u8[slot_ready + rbx] = 1
+                r13d += 1
+            }
+        }
+        ebx += 1
+    }
+    eax = r13d
+    if (eax > 64) { eax = 64 }
+    return
+}

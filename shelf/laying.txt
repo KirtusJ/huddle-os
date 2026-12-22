@@ -1,0 +1,34 @@
+Laying a program
+
+A program is a loop, and you write the middle of it. For every byte of the
+file the loop puts the byte in X. Y holds what the program remembers, and
+starts at 0. Z is free, and holds nothing until you set it. Emit adds one to
+the count. It must happen once per byte, and only with a bit, 0 or 1.
+
+Two places, to and from       to X   to Y   to Z
+                    from X           c2     c3
+                    from Y    d0            d3
+                    from Z    d8     da
+
+  45 89 __    copy             45 09 __    or
+  45 21 __    and              45 31 __    exclusive or
+
+A place and a number kk       X   Y   Z
+  41 80 __ kk    and          e0  e2  e3
+  41 80 __ kk    or           c8  ca  cb
+  41 80 __ kk    exclusive or f0  f2  f3
+  41 f6 __       negate       d8  da  db
+  44 01 __       emit         c0  d0  d8
+
+A comparison makes a bit. It has two halves.
+  41 80 __ kk    with kk      f8  fa  fb
+  45 39 __       of two places, as in the first table
+then 41 0f, one of 92 <  93 >=  94 ==  95 !=  96 <=  97 >
+and the place for the bit, c0  c2  c3.
+
+A first program, for lines. Is the byte a line end? Emit the answer.
+  41 80 f8 0a  41 0f 94 c0    X = X == 0a
+  44 01 c0                    emit X
+
+Now try slip, vowels or csv. The csv program here has a body of 72 bytes,
+because a search made it for speed. 32 bytes are enough.
